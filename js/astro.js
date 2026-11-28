@@ -1,0 +1,261 @@
+// Universe 天文計算（画面のことは何も知らない純粋な計算）
+//
+// 授業用の単純化（要件.md）:
+//   - 地球の軌道は円。1年 = 365.2422日。うるう年なし
+//   - 太陽は毎日、その場所の正午に南中する（均時差・経度の差は入れない）
+//   - 大気差なし
+//
+// 角度はすべて「度」。時刻は通し時間 T（1月1日0:00 = 0、単位は日、その場所の地方時）
+// 方位は 北=0°、東=90°、南=180°、西=270°
+//
+// 世界座標（three.js と同じ Y が上の右手系）:
+//   黄道面 = XZ 平面。黄経 λ の向き = (cosλ, 0, −sinλ)
+//   → Y の上（北）から見ると、λ が増える向きは反時計回り（地球の公転と同じ）
+
+export const OBLIQUITY = 23.44;   // 地軸の傾き
+export const YEAR_DAYS = 365.2422;
+export const EQUINOX_T = 79.5;    // 春分（3月21日の正午）を黄経0°とする
+
+const RAD = Math.PI / 180;
+const sin = (d) => Math.sin(d * RAD);
+const cos = (d) => Math.cos(d * RAD);
+const tan = (d) => Math.tan(d * RAD);
+const asin = (x) => Math.asin(Math.max(-1, Math.min(1, x))) / RAD;
+const acos = (x) => Math.acos(Math.max(-1, Math.min(1, x))) / RAD;
+const atan2 = (y, x) => Math.atan2(y, x) / RAD;
+
+/** 角度を 0〜360 にそろえる */
+export function norm360(d) {
+  return ((d % 360) + 360) % 360;
+}
+/** 角度を −180〜180 にそろえる */
+export function norm180(d) {
+  return norm360(d + 180) - 180;
+}
+
+// ---------- 日付と時刻 ----------
+
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** 月・日 → 年の通し日（1月1日 = 0） */
+export function monthDayToDay(month, date) {
+  let d = 0;
+  for (let m = 1; m < month; m++) d += MONTH_DAYS[m - 1];
+  return d + (date - 1);
+}
+
+/** 年の通し日 → {month, date} */
+export function dayToMonthDay(day) {
+  let d = ((Math.floor(day) % 365) + 365) % 365;
+  for (let m = 1; m <= 12; m++) {
+    if (d < MONTH_DAYS[m - 1]) return { month: m, date: d + 1 };
+    d -= MONTH_DAYS[m - 1];
+  }
+  return { month: 12, date: 31 };
+}
+
+/** 通し時間 T → {day, minutes, hours, month, date} */
+export function splitT(T) {
+  const day = Math.floor(T);
+  const hours = (T - day) * 24;
+  const md = dayToMonthDay(day);
+  return { day, hours, minutes: hours * 60, month: md.month, date: md.date };
+}
+
+/** 月・日・時 → 通し時間 T */
+export function makeT(month, date, hours = 12) {
+  return monthDayToDay(month, date) + hours / 24;
+}
+
+// ---------- 太陽 ----------
+
+/** 太陽の黄経（春分 = 0°、夏至 = 90°、秋分 = 180°、冬至 = 270°） */
+export function sunLongitude(T) {
+  return norm360((360 * (T - EQUINOX_T)) / YEAR_DAYS);
+}
+
+/** 黄経 → 赤緯（太陽） */
+export function sunDec(lambda) {
+  return asin(sin(OBLIQUITY) * sin(lambda));
+}
+
+/** 黄経 → 赤経（太陽） */
+export function sunRA(lambda) {
+  return norm360(atan2(cos(OBLIQUITY) * sin(lambda), cos(lambda)));
+}
+
+/** 太陽の時角（正午 = 0°、午後は＋、1時間に15°） */
+export function hourAngleSun(T) {
+  const hours = (T - Math.floor(T)) * 24;
+  return 15 * (hours - 12);
+}
+
+/** 地方恒星時（度）= いま南中している赤経。太陽の赤経＋太陽の時角 */
+export function lst(T) {
+  return norm360(sunRA(sunLongitude(T)) + hourAngleSun(T));
+}
+
+// ---------- 地上から見た位置（人目線） ----------
+
+/**
+ * 赤経・赤緯 → 高度・方位
+ * @returns {{alt:number, az:number, H:number}} H は時角（−180〜180、西が＋）
+ */
+export function altAz(ra, dec, lstDeg, lat) {
+  const H = norm180(lstDeg - ra);
+  const alt = asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(H));
+  const az = norm360(
+    atan2(-cos(dec) * sin(H), sin(dec) * cos(lat) - cos(dec) * sin(lat) * cos(H))
+  );
+  return { alt, az, H };
+}
+
+/** ある時刻の太陽の高度・方位 */
+export function sunAltAz(T, lat) {
+  const lambda = sunLongitude(T);
+  return altAz(sunRA(lambda), sunDec(lambda), lst(T), lat);
+}
+
+/**
+ * 南中高度。90°−|緯度−赤緯|
+ * @returns {{alt:number, side:'S'|'N'|'Z'}} side は南の空・北の空・天頂
+ */
+export function culmination(lat, dec) {
+  const diff = lat - dec;
+  const alt = 90 - Math.abs(diff);
+  const side = Math.abs(diff) < 1e-9 ? 'Z' : diff > 0 ? 'S' : 'N';
+  return { alt, side };
+}
+
+/**
+ * 日の出・日の入りと昼の長さ（大気差なし）
+ * @returns {{state:'normal'|'midnightSun'|'polarNight', dayHours:number,
+ *            sunrise:number|null, sunset:number|null,   // 時刻（時）
+ *            azRise:number|null, azSet:number|null}}    // 方位
+ */
+export function sunriseSunset(lat, dec) {
+  const denom = cos(lat) * cos(dec);
+  const numer = -sin(lat) * sin(dec);
+  let x; // cos(H0)
+  if (Math.abs(denom) < 1e-12) {
+    x = numer > 1e-12 ? 2 : numer < -1e-12 ? -2 : 0;
+  } else {
+    x = numer / denom;
+  }
+  if (x >= 1) {
+    return { state: 'polarNight', dayHours: 0, sunrise: null, sunset: null, azRise: null, azSet: null };
+  }
+  if (x <= -1) {
+    return { state: 'midnightSun', dayHours: 24, sunrise: null, sunset: null, azRise: null, azSet: null };
+  }
+  const H0 = acos(x);
+  const azRise = acos(sin(dec) / cos(lat));
+  return {
+    state: 'normal',
+    dayHours: (2 * H0) / 15,
+    sunrise: 12 - H0 / 15,
+    sunset: 12 + H0 / 15,
+    azRise,
+    azSet: 360 - azRise,
+  };
+}
+
+/** 昼の長さ（時間） */
+export function dayLength(lat, dec) {
+  return sunriseSunset(lat, dec).dayHours;
+}
+
+/**
+ * 天体の通り道（地平線より上の部分だけ）。赤緯が同じなら太陽でも星でも使える
+ * @returns {Array<{alt:number, az:number, H:number}>} 東から西の順
+ */
+export function skyPath(lat, dec, stepDeg = 2) {
+  const pts = [];
+  const rs = sunriseSunset(lat, dec);
+  if (rs.state === 'polarNight') return pts;
+  const at = (H) => {
+    const p = altAz(0, dec, H, lat); // 赤経0、恒星時 H → 時角 H
+    return { alt: Math.max(0, p.alt), az: p.az, H };
+  };
+  if (rs.state === 'midnightSun') {
+    for (let H = -180; H <= 180; H += stepDeg) pts.push(at(H));
+    return pts;
+  }
+  const H0 = (rs.dayHours * 15) / 2;
+  pts.push(at(-H0));
+  for (let H = Math.ceil(-H0 / stepDeg) * stepDeg; H < H0; H += stepDeg) {
+    if (H > -H0) pts.push(at(H));
+  }
+  pts.push(at(H0));
+  return pts;
+}
+
+/** 太陽の通り道 */
+export function sunPath(lat, dec, stepDeg = 2) {
+  return skyPath(lat, dec, stepDeg);
+}
+
+/**
+ * 光の当たり方（季節の変化）
+ * @returns {{intensity:number, areaRatio:number}}
+ *   intensity = 同じ面積が受ける光の量（真上 = 1）、areaRatio = 同じ光が広がる面積（真上 = 1）
+ */
+export function insolation(alt) {
+  if (alt <= 0) return { intensity: 0, areaRatio: Infinity };
+  const s = sin(alt);
+  return { intensity: s, areaRatio: 1 / s };
+}
+
+/** 方位（度）→ 8方位の名前 */
+export function azName(az) {
+  const names = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
+  return names[Math.round(norm360(az) / 45) % 8];
+}
+
+// ---------- 宇宙から見た位置（神目線・世界座標） ----------
+
+/** 黄経 λ の向き（長さ r） */
+export function eclipticToWorld(lambda, r = 1) {
+  return { x: r * cos(lambda), y: 0, z: -r * sin(lambda) };
+}
+
+/** 赤経・赤緯の向き → 世界座標の単位ベクトル */
+export function equatorialToWorld(ra, dec) {
+  const xq = cos(dec) * cos(ra);
+  const yq = cos(dec) * sin(ra);
+  const zq = sin(dec);
+  // 赤道座標 → 黄道座標（x 軸まわりに地軸の傾きだけ回す）
+  const xe = xq;
+  const ye = yq * cos(OBLIQUITY) + zq * sin(OBLIQUITY);
+  const ze = -yq * sin(OBLIQUITY) + zq * cos(OBLIQUITY);
+  // 黄道座標 → 世界座標
+  return { x: xe, y: ze, z: -ye };
+}
+
+/** 地軸の向き（北極の方向）。公転しても変わらない */
+export function earthAxis() {
+  return equatorialToWorld(0, 90);
+}
+
+/** 太陽から見た地球の位置（公転半径 r） */
+export function earthPosition(T, r = 1) {
+  return eclipticToWorld(sunLongitude(T) + 180, r);
+}
+
+/** 地球から見た太陽の向き（単位ベクトル） */
+export function sunDirection(T) {
+  return eclipticToWorld(sunLongitude(T), 1);
+}
+
+/** 観測者の真上（天頂）の向き。地球の自転はこれで決まる */
+export function zenithDirection(T, lat) {
+  return equatorialToWorld(lst(T), lat);
+}
+
+/** 観測者から見た方位・高度の向き → 世界座標（神目線に地平線や方位を描くとき用） */
+export function horizonToWorld(T, lat, az, alt) {
+  // 高度・方位 → 時角・赤緯
+  const dec = asin(sin(alt) * sin(lat) + cos(alt) * cos(lat) * cos(az));
+  const H = atan2(-cos(alt) * sin(az), sin(alt) * cos(lat) - cos(alt) * sin(lat) * cos(az));
+  return equatorialToWorld(lst(T) - H, dec);
+}

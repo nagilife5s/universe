@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>Universe 天文計算のテスト</title>
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; margin: 24px; }
+  .ok { color: #0a6; } .ng { color: #c22; font-weight: bold; }
+  small { color: #666; }
+</style>
+<h1>Universe 天文計算のテスト</h1>
+<p id="summary">読み込み中…（file:// では動きません。http://localhost で開いてください）</p>
+<ul id="list"></ul>
+<script type="module">
+  import { runTests } from './astro.tests.js';
+  const results = runTests();
+  const bad = results.filter((r) => !r.ok).length;
+  document.getElementById('summary').textContent = `${results.length - bad} / ${results.length} 合格`;
+  document.getElementById('list').innerHTML = results
+    .map((r) => `<li class="${r.ok ? 'ok' : 'ng'}">${r.ok ? '○' : '×'} ${r.name} <small>${r.detail}</small></li>`)
+    .join('');
+</script>
+</html>
