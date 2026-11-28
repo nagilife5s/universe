@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Universe</title>
+<link rel="stylesheet" href="css/app.css?v=0.1.0">
+</head>
+<body>
+<header id="header">
+  <h1>Universe</h1>
+  <div id="clock" aria-live="polite"></div>
+</header>
+
+<main id="stage">
+  <canvas id="canvas"></canvas>
+  <section id="god" class="view" aria-label="神目線">
+    <div class="view-title">神目線<small>宇宙から見る</small></div>
+  </section>
+  <section id="human" class="view" aria-label="人目線">
+    <div class="view-title">人目線<small>地上から見る／地球は止まっていると約束</small></div>
+  </section>
+</main>
+
+<footer id="bar">
+  <span class="note">大きさ・距離は実際と違います／授業用に正午に南中としています</span>
+  <span id="version">v0.1.0</span>
+</footer>
+
+<div id="fatal" hidden>
+  <p>3Dの画面を開けませんでした。<br>先生に知らせてください。</p>
+  <p id="fatal-detail"></p>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="vendor/CSS2DRenderer.js"></script>
+<script type="module" src="js/main.js?v=0.1.0"></script>
+</body>
+</html>
