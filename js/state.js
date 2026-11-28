@@ -2,11 +2,11 @@
 import { makeT } from './astro.js';
 
 export const PLACES = {
-  tokyo: { name: '東京', lat: 35 },
-  yakutsk: { name: 'ヤクーツク', lat: 62 },
-  equator: { name: '赤道', lat: 0 },
-  northpole: { name: '北極', lat: 90 },
-  sydney: { name: 'シドニー', lat: -34 },
+  tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
+  yakutsk: { name: 'ヤクーツク', lat: 62, lon: 129.7, label: 'ヤクーツク（北緯62°）' },
+  equator: { name: '赤道', lat: 0, lon: 109.3, label: '赤道（緯度0°）' },
+  northpole: { name: '北極', lat: 90, lon: 0, label: '北極（北緯90°）' },
+  sydney: { name: 'シドニー', lat: -34, lon: 151.2, label: 'シドニー（南緯34°）' },
 };
 
 export const state = {
@@ -15,7 +15,7 @@ export const state = {
   place: 'tokyo',
   facing: 'S',
   playing: false,
-  speed: 10, // 1秒あたりに進む分
+  speed: 60, // 1秒あたりに進む分
   target: 'sun',
   problem: null,
   hidden: { human: false, numbers: false, labels: false, timeBands: false },
@@ -24,8 +24,11 @@ export const state = {
 
 const listeners = new Set();
 
+export function getPlace() {
+  return PLACES[state.place] || PLACES.tokyo;
+}
 export function getLat() {
-  return PLACES[state.place] ? PLACES[state.place].lat : 35;
+  return getPlace().lat;
 }
 
 export function setState(patch) {

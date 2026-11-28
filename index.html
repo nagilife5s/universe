@@ -3,28 +3,88 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Universe</title>
-<link rel="stylesheet" href="css/app.css?v=0.1.0">
+<title>Universe｜神目線と人目線でみる天体の動き</title>
+<link rel="stylesheet" href="css/app.css?v=0.2.0">
 </head>
 <body>
 <header id="header">
-  <h1>Universe</h1>
-  <div id="clock" aria-live="polite"></div>
+  <h1><span class="logo">✦</span>Universe</h1>
+  <nav id="modes" aria-label="モード">
+    <button class="tab on" data-mode="diurnal">日周運動</button>
+    <button class="tab" disabled title="準備中">年周運動</button>
+    <button class="tab" disabled title="準備中">季節の変化</button>
+    <button class="tab" disabled title="準備中">月</button>
+    <button class="tab" disabled title="準備中">金星</button>
+  </nav>
+  <div id="clock" aria-live="polite"><span id="clock-date"></span><span id="clock-time"></span></div>
+  <button id="btn-big" class="chip" aria-pressed="false" title="電子黒板用に文字とボタンを大きくする">⛶ 大きく</button>
 </header>
 
 <main id="stage">
   <canvas id="canvas"></canvas>
   <section id="god" class="view" aria-label="神目線">
-    <div class="view-title">神目線<small>宇宙から見る</small></div>
+    <div class="view-title god"><b>神目線</b><small>宇宙から見る（地球が動く）</small></div>
+    <div class="view-buttons">
+      <button class="chip" data-cam="top">⬆ 真上から</button>
+      <button class="chip on" data-cam="earth">🌍 地球に寄る</button>
+      <button class="chip" data-cam="all">🔭 全体を見る</button>
+    </div>
   </section>
   <section id="human" class="view" aria-label="人目線">
-    <div class="view-title">人目線<small>地上から見る／地球は止まっていると約束</small></div>
+    <div class="view-title human"><b>人目線</b><small>地上から見る（地球は止まっていると約束）</small></div>
+    <div class="view-buttons">
+      <span class="hint">向く方角</span>
+      <button class="chip on" data-face="S">南を向く</button>
+      <button class="chip" data-face="E">東を向く</button>
+      <button class="chip" data-face="N">北を向く</button>
+      <button class="chip" data-face="W">西を向く</button>
+    </div>
   </section>
 </main>
 
 <footer id="bar">
-  <span class="note">大きさ・距離は実際と違います／授業用に正午に南中としています</span>
-  <span id="version">v0.1.0</span>
+  <div class="row">
+    <div class="group" id="dates">
+      <span class="hint">日付</span>
+      <button class="chip" data-date="3-21">春分</button>
+      <button class="chip" data-date="6-21">夏至</button>
+      <button class="chip" data-date="9-23">秋分</button>
+      <button class="chip" data-date="12-22">冬至</button>
+      <button class="chip icon" data-shift="-1" title="1か月前">◀</button>
+      <button class="chip icon" data-shift="1" title="1か月後">▶</button>
+    </div>
+    <div class="group" id="place-wrap">
+      <span class="hint">観測地</span>
+      <select id="place" class="chip"></select>
+    </div>
+    <div class="group numbers" id="numbers">
+      <div class="num"><span>南中高度</span><b id="n-culm">–</b></div>
+      <div class="num"><span>太陽の高度</span><b id="n-alt">–</b></div>
+      <div class="num"><span>太陽の方位</span><b id="n-az">–</b></div>
+      <div class="num"><span>昼の長さ</span><b id="n-day">–</b></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="group">
+      <button class="chip icon" id="btn-back" title="1時間もどす">◀ 1時間</button>
+      <button class="chip play" id="btn-play">▶ 再生</button>
+      <button class="chip icon" id="btn-fwd" title="1時間すすめる">1時間 ▶</button>
+    </div>
+    <div id="time-wrap">
+      <input id="time" type="range" min="0" max="1435" step="5" aria-label="時刻">
+      <div id="ticks"></div>
+    </div>
+    <div class="group" id="speeds">
+      <span class="hint">速さ</span>
+      <button class="chip" data-speed="10">ゆっくり</button>
+      <button class="chip on" data-speed="60">ふつう</button>
+      <button class="chip" data-speed="180">はやい</button>
+    </div>
+  </div>
+  <div class="foot">
+    <span>※ 大きさ・距離は実際と違います　※ 授業用に、太陽は正午に南中するとしています</span>
+    <span id="version">v0.2.0</span>
+  </div>
 </footer>
 
 <div id="fatal" hidden>
@@ -35,6 +95,6 @@
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
 <script src="vendor/CSS2DRenderer.js"></script>
-<script type="module" src="js/main.js?v=0.1.0"></script>
+<script type="module" src="js/main.js?v=0.2.0"></script>
 </body>
 </html>

@@ -1,8 +1,9 @@
 import { createStage } from './renderer.js';
 import { createGodView } from './views/god.js';
 import { createHumanView } from './views/human.js';
-import { state, subscribe } from './state.js';
-import { splitT } from './astro.js';
+import { state, setState, subscribe } from './state.js';
+import { setupControls } from './ui/controls.js';
+import { monthDayToDay } from './astro.js';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;
@@ -23,25 +24,27 @@ function start() {
   if (!T3 || !T3.OrbitControls || !T3.CSS2DRenderer) return fatal('3Dの部品を読み込めませんでした');
   if (!webglOK()) return fatal('この端末では3D（WebGL）が使えません');
 
+  // 最初は今日の日付の正午。電子黒板のような大きい画面は「大きく」から始める
+  const now = new Date();
+  const feb29 = now.getMonth() === 1 && now.getDate() === 29;
+  state.T = monthDayToDay(now.getMonth() + 1, feb29 ? 28 : now.getDate()) + 0.5;
+  state.big = window.innerWidth >= 1600;
+
   const stage = createStage(document.getElementById('canvas'));
   const god = createGodView(stage, document.getElementById('god'));
   const human = createHumanView(stage, document.getElementById('human'));
 
-  const clock = document.getElementById('clock');
-  const showClock = () => {
-    const t = splitT(state.T);
-    const h = Math.floor(t.minutes / 60 + 1e-9);
-    const m = Math.floor(t.minutes - h * 60 + 1e-6);
-    clock.textContent = `${t.month}月${t.date}日 ${h}:${String(m).padStart(2, '0')}`;
-  };
-  subscribe(() => {
-    showClock();
+  const update = () => {
+    god.update(state);
+    human.update(state);
     stage.requestRender();
-  });
-  showClock();
-  stage.requestRender();
+  };
+  subscribe(update);
+  setupControls({ stage, god });
+  god.jump('earth', state.T, false);
+  update();
 
-  window.universe = { stage, god, human, state }; // 確認用
+  window.universe = { stage, god, human, state, setState }; // 確認用
 }
 
 try {

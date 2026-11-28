@@ -1,46 +1,223 @@
-// 人目線（地上から見る・透明半球を外から）。いまは土台の確認用に仮の物体を置いている
+// 人目線（地上から見る）：透明半球を外から見る。地球は止まっていると約束して、太陽が動く
 import { makeLabel } from '../renderer.js';
-const THREE = window.THREE;
+import { glowTexture, groundTexture } from '../objects/textures.js';
+import * as A from '../astro.js';
+import { getPlace } from '../state.js';
+import { YOU_COLOR } from './god.js';
 
+const THREE = window.THREE;
 export const DOME_R = 40;
+const RAD = Math.PI / 180;
+
+// 方位・高度 → 半球の上の位置。北 = +z、南 = −z、東 = −x、西 = +x
+// （観測者の背中側から見るので、南を向くと左が東・右が西になる）
+export function domePoint(az, alt, r = DOME_R) {
+  const ca = Math.cos(alt * RAD);
+  return new THREE.Vector3(-Math.sin(az * RAD) * ca * r, Math.sin(alt * RAD) * r, Math.cos(az * RAD) * ca * r);
+}
+
+const FACING_ANGLE = { S: 0, E: 90, N: 180, W: -90 }; // カメラが回る角度
+const FACING_NAME = { S: '南', E: '東', N: '北', W: '西' };
 
 export function createHumanView(stage, el) {
-  const view = stage.addView(el);
+  const view = stage.addView(el, { background: 0x0b1230 });
   const { scene, camera } = view;
-  // 観測者の背中側（北）の上空から、南を見下ろす。左が東、右が西
-  camera.position.set(0, 55, 105);
-  camera.lookAt(0, 8, 0);
+  view.baseFov = 38;
 
+  // --- 地面と半球 ---
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(DOME_R, 64),
-    new THREE.MeshBasicMaterial({ color: 0x1f3d2b, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ map: groundTexture(), side: THREE.DoubleSide })
   );
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(DOME_R, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0x9fb4ff, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0x8fc8ff, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })
   );
   scene.add(dome);
 
-  const rim = new THREE.LineLoop(
-    new THREE.BufferGeometry().setFromPoints(
-      Array.from({ length: 120 }, (_, i) => {
-        const a = (i / 120) * Math.PI * 2;
-        return new THREE.Vector3(Math.cos(a) * DOME_R, 0, Math.sin(a) * DOME_R);
-      })
-    ),
-    new THREE.LineBasicMaterial({ color: 0xdfe6ff })
-  );
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xe8eeff });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(DOME_R, 0.25, 6, 120), lineMat);
+  rim.rotation.x = Math.PI / 2;
   scene.add(rim);
+  // 子午線（南 → 天頂 → 北）
+  const meridian = new THREE.Mesh(
+    new THREE.TorusGeometry(DOME_R, 0.14, 6, 64, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0xe8eeff, transparent: true, opacity: 0.55 })
+  );
+  meridian.rotation.y = Math.PI / 2;
+  scene.add(meridian);
+  const zenith = makeLabel('天頂', 'tag mini');
+  zenith.position.set(0, DOME_R + 3, 0);
+  scene.add(zenith);
 
-  // 仮の方位（カメラは北側にいて南を見ている：手前が北、奥が南、左が東、右が西）
-  const dirs = [['南', 0, -1], ['北', 0, 1], ['東', -1, 0], ['西', 1, 0]];
-  for (const [name, x, z] of dirs) {
-    const l = makeLabel(name, 'dir');
-    l.position.set(x * (DOME_R + 6), 0, z * (DOME_R + 6));
+  // --- 方位 ---
+  const dirs = {};
+  for (const [key, az] of [['N', 0], ['E', 90], ['S', 180], ['W', 270]]) {
+    const l = makeLabel(FACING_NAME[key], 'dir');
+    l.position.copy(domePoint(az, 0, DOME_R + 5));
     scene.add(l);
+    dirs[key] = l;
   }
-  return { view };
+
+  // --- あなた ---
+  const youMat = new THREE.MeshBasicMaterial({ color: YOU_COLOR });
+  const you = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 4, 12), youMat);
+  body.position.y = 2;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 10), youMat);
+  head.position.y = 5.2;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.6, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  nose.rotation.x = -Math.PI / 2; // 顔の向き（−z = 南）
+  nose.position.set(0, 5.2, -1.7);
+  you.add(body, head, nose);
+  const youLabel = makeLabel('あなた', 'tag you');
+  youLabel.position.y = -3.5;
+  you.add(youLabel);
+  scene.add(you);
+
+  // --- 太陽 ---
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(2.6, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffc93c }));
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
+  }));
+  glow.scale.set(22, 22, 1);
+  sun.add(glow);
+  const sunLabel = makeLabel('太陽', 'tag sun');
+  sunLabel.position.y = 5.5;
+  sun.add(sunLabel);
+  scene.add(sun);
+
+  // --- 太陽の通り道 ---
+  const pathMat = new THREE.MeshBasicMaterial({ color: 0xffb020 });
+  let pathMesh = null;
+  let pathKey = '';
+  const marks = {
+    rise: makeLabel('日の出', 'tag mini sun'),
+    noon: makeLabel('南中', 'tag mini sun'),
+    set: makeLabel('日の入り', 'tag mini sun'),
+  };
+  for (const k in marks) scene.add(marks[k]);
+
+  function rebuildPath(lat, dec) {
+    const key = `${lat.toFixed(2)}|${dec.toFixed(2)}`;
+    if (key === pathKey) return;
+    pathKey = key;
+    if (pathMesh) {
+      scene.remove(pathMesh);
+      pathMesh.geometry.dispose();
+      pathMesh = null;
+    }
+    const pts = A.sunPath(lat, dec, 3).map((p) => domePoint(p.az, p.alt));
+    for (const k in marks) marks[k].visible = false;
+    if (pts.length < 2) return;
+    const rs = A.sunriseSunset(lat, dec);
+    const closed = rs.state === 'midnightSun';
+    if (closed) pts.pop();
+    const curve = new THREE.CatmullRomCurve3(pts, closed);
+    pathMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(32, pts.length * 2), 0.45, 6, closed), pathMat);
+    scene.add(pathMesh);
+    if (rs.state === 'normal') {
+      marks.rise.position.copy(domePoint(rs.azRise, 0, DOME_R + 1)).setY(-3);
+      marks.set.position.copy(domePoint(rs.azSet, 0, DOME_R + 1)).setY(-3);
+      marks.rise.visible = marks.set.visible = true;
+    }
+    const c = A.culmination(lat, dec);
+    marks.noon.position.copy(domePoint(c.side === 'N' ? 0 : 180, c.alt, DOME_R + 4.5));
+    marks.noon.visible = true;
+  }
+
+  // --- 高度の線（あなた → 太陽、あなた → 太陽の真下の地平線） ---
+  const altGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
+  const altLine = new THREE.Line(altGeo, new THREE.LineBasicMaterial({ color: 0xfff1b8 }));
+  scene.add(altLine);
+  const altLabel = makeLabel('', 'tag angle');
+  scene.add(altLabel);
+
+  // ---------- カメラ（自分では回せない。向くボタンでゆっくり回る） ----------
+  let camAngle = 0;
+  function placeCamera() {
+    const a = camAngle * RAD;
+    camera.position.set(Math.sin(a) * 124, 62, Math.cos(a) * 124);
+    camera.lookAt(0, 7, 0);
+  }
+  placeCamera();
+  let turning = null;
+  function face(key, animate = true) {
+    const to = FACING_ANGLE[key];
+    you.rotation.y = to * RAD; // 顔もその方角へ
+    for (const k in dirs) dirs[k].element.classList.toggle('facing', k === key);
+    if (turning) turning();
+    if (!animate) {
+      camAngle = to;
+      placeCamera();
+      return;
+    }
+    const from = camAngle;
+    const delta = A.norm180(to - from);
+    let t = 0;
+    turning = stage.animate((dt) => {
+      t = Math.min(1, t + dt / 0.5);
+      const k = t * t * (3 - 2 * t);
+      camAngle = from + delta * k;
+      placeCamera();
+      if (t >= 1) {
+        camAngle = to;
+        turning = null;
+        return false;
+      }
+    });
+  }
+
+  // ---------- 状態 → 画面 ----------
+  const day = new THREE.Color(0x7cc4ff);
+  const night = new THREE.Color(0x26306e);
+  let lastFacing = null;
+
+  function update(state) {
+    const place = getPlace();
+    const lat = place.lat;
+    const lambda = A.sunLongitude(state.T);
+    const dec = A.sunDec(lambda);
+    const p = A.sunAltAz(state.T, lat);
+
+    if (state.facing !== lastFacing) {
+      face(state.facing, lastFacing !== null);
+      lastFacing = state.facing;
+    }
+    rebuildPath(lat, dec);
+
+    const up = p.alt > -0.3;
+    sun.visible = up;
+    if (up) sun.position.copy(domePoint(p.az, Math.max(0, p.alt)));
+
+    // 空の色（昼は明るく、夜は暗く）
+    const k = Math.max(0, Math.min(1, (p.alt + 6) / 18));
+    dome.material.color.copy(night).lerp(day, k);
+    dome.material.opacity = 0.14 + 0.14 * k;
+    ground.material.color.setScalar(0.45 + 0.55 * k);
+    view.background = new THREE.Color(0x070b22).lerp(new THREE.Color(0x12204d), k).getHex();
+
+    // 高度の線
+    const showAngle = up && p.alt > 1 && !state.hidden.numbers;
+    altLine.visible = altLabel.visible = showAngle;
+    if (showAngle) {
+      const pos = altGeo.attributes.position;
+      const s = domePoint(p.az, p.alt);
+      const f = domePoint(p.az, 0);
+      pos.setXYZ(0, s.x, s.y, s.z);
+      pos.setXYZ(1, 0, 0.2, 0);
+      pos.setXYZ(2, f.x, 0.2, f.z);
+      pos.needsUpdate = true;
+      altLabel.position.copy(domePoint(p.az, p.alt / 2, DOME_R * 0.42));
+      altLabel.element.textContent = `高度 ${p.alt.toFixed(1)}°`;
+    }
+    const showLabels = !state.hidden.labels;
+    sunLabel.visible = showLabels;
+    youLabel.element.textContent = `あなた（${place.name}）`;
+  }
+
+  return { view, update };
 }

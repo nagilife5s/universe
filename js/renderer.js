@@ -49,6 +49,7 @@ export function createStage(canvas) {
         continue;
       }
       v.labels.domElement.style.visibility = '';
+      if (v.beforeRender) v.beforeRender();
       renderer.render(v.scene, v.camera);
       v.labels.render(v.scene, v.camera);
     }
@@ -84,6 +85,7 @@ export function createStage(canvas) {
       hidden: false,
       baseFov: 40,
       minAspect: 1.25,
+      beforeRender: null,
     };
     views.push(view);
     return view;
