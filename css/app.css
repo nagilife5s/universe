@@ -19,7 +19,7 @@ body {
   background: radial-gradient(1200px 600px at 30% 0%, #16205a 0%, var(--bg) 60%);
   color: var(--text);
   font: calc(16px * var(--s))/1.35 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
-  display: grid; grid-template-rows: auto 1fr auto;
+  display: flex; flex-direction: column;
   overflow: hidden; -webkit-user-select: none; user-select: none;
 }
 button, select { font: inherit; color: inherit; }
@@ -66,7 +66,7 @@ select.chip { appearance: auto; padding-right: 8px; }
 .hint { font-size: calc(13px * var(--s)); color: var(--sub); white-space: nowrap; }
 
 /* ---------- 2つのビュー ---------- */
-#stage { position: relative; display: grid; grid-template-columns: 55fr 45fr; min-height: 0; }
+#stage { position: relative; display: grid; grid-template-columns: 55fr 45fr; min-height: 0; flex: 1; }
 #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .view { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 #god { touch-action: none; cursor: grab; }
@@ -74,7 +74,7 @@ select.chip { appearance: auto; padding-right: 8px; }
 #human { border-left: 2px solid var(--line); }
 .view-title {
   position: absolute; top: 10px; left: 12px; z-index: 3; pointer-events: none;
-  display: flex; align-items: baseline; gap: 10px;
+  display: flex; flex-direction: column; gap: 0;
   background: var(--panel); padding: 4px 14px; border-radius: 12px; border-left: 6px solid var(--god);
 }
 .view-title.human { border-left-color: var(--human); }
@@ -139,6 +139,35 @@ select.chip { appearance: auto; padding-right: 8px; }
 #fatal { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center; text-align: center; background: var(--bg); font-size: 24px; }
 #fatal[hidden] { display: none; }
 #fatal-detail { font-size: 14px; color: var(--sub); }
+
+/* ---------- 問題モード ---------- */
+#problem { max-width: calc(170px * var(--s)); margin-left: auto; }
+#problem + #clock { margin-left: 0; }
+#problem-bar {
+  display: none; align-items: center; gap: calc(12px * var(--s)); padding: 6px 14px;
+  background: linear-gradient(90deg, rgba(255, 184, 74, 0.22), rgba(111, 125, 255, 0.18)); border-bottom: 1px solid var(--line);
+}
+body.in-problem #problem-bar { display: flex; }
+#problem-id { white-space: nowrap; padding: 2px 12px; border-radius: 999px; background: #ffb84a; color: #2a1500; font-size: calc(15px * var(--s)); }
+#problem-text { flex: 1; font-size: calc(18px * var(--s)); font-weight: 700; line-height: 1.3; }
+#problem-done { white-space: nowrap; color: #ffe59a; font-weight: 700; }
+#cover {
+  display: none; position: absolute; inset: 0; z-index: 4; place-content: center; text-align: center; gap: 4px;
+  background: repeating-linear-gradient(45deg, #141c4a, #141c4a 18px, #19235a 18px, #19235a 36px);
+  font-size: calc(18px * var(--s));
+}
+#cover p { margin: 4px; }
+#cover b { font-size: calc(24px * var(--s)); }
+#cover .chip { justify-self: center; margin-top: 10px; }
+body.cover-human #cover { display: grid; }
+body.hide-clock #clock span { visibility: hidden; }
+body.hide-clock #clock::after { content: "？月？日 ？:？？"; position: absolute; font-size: calc(18px * var(--s)); color: var(--sub); }
+#clock { position: relative; justify-content: center; }
+body.hide-clock #time-wrap { visibility: hidden; } /* 時刻が答えになる問題では、スライダーの位置もかくす */
+.view-tools { position: absolute; top: 10px; right: 12px; z-index: 3; display: flex; gap: 6px; }
+.label.tag.star { border-color: #9fc4ff; color: #dbe8ff; }
+.label.tag.star.mark { border-color: #fff2a0; color: #fff2a0; }
+button:disabled, input:disabled { opacity: 0.35; cursor: not-allowed; }
 
 /* ---------- 画面が狭いとき ---------- */
 @media (max-width: 1180px) {

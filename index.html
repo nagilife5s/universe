@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.2.0">
+<link rel="stylesheet" href="css/app.css?v=0.3.0">
 </head>
 <body>
 <header id="header">
@@ -16,9 +16,18 @@
     <button class="tab" disabled title="準備中">月</button>
     <button class="tab" disabled title="準備中">金星</button>
   </nav>
+  <select id="problem" class="chip" aria-label="問題を選ぶ"></select>
   <div id="clock" aria-live="polite"><span id="clock-date"></span><span id="clock-time"></span></div>
   <button id="btn-big" class="chip" aria-pressed="false" title="電子黒板用に文字とボタンを大きくする">⛶ 大きく</button>
 </header>
+
+<div id="problem-bar">
+  <b id="problem-id"></b>
+  <span id="problem-text"></span>
+  <button class="chip play" id="btn-reveal">予想したら確かめる ▶</button>
+  <span id="problem-done" hidden></span>
+  <button class="chip" id="btn-quit">やめる ✕</button>
+</div>
 
 <main id="stage">
   <canvas id="canvas"></canvas>
@@ -32,6 +41,15 @@
   </section>
   <section id="human" class="view" aria-label="人目線">
     <div class="view-title human"><b>人目線</b><small>地上から見る（地球は止まっていると約束）</small></div>
+    <div class="view-tools">
+      <button class="chip on" id="btn-stars">★ 星座</button>
+      <select id="track" class="chip" aria-label="星の通り道"></select>
+    </div>
+    <div id="cover">
+      <p><b>人目線はかくれています</b></p>
+      <p>神目線を見て、プリントに予想を書こう</p>
+      <button class="chip play" id="btn-reveal-cover">予想したら確かめる ▶</button>
+    </div>
     <div class="view-buttons">
       <span class="hint">向く方角</span>
       <button class="chip on" data-face="S">南を向く</button>
@@ -59,9 +77,9 @@
     </div>
     <div class="group numbers" id="numbers">
       <div class="num"><span>南中高度</span><b id="n-culm">–</b></div>
-      <div class="num"><span>太陽の高度</span><b id="n-alt">–</b></div>
-      <div class="num"><span>太陽の方位</span><b id="n-az">–</b></div>
-      <div class="num"><span>昼の長さ</span><b id="n-day">–</b></div>
+      <div class="num"><span id="l-alt">太陽の高度</span><b id="n-alt">–</b></div>
+      <div class="num"><span id="l-az">太陽の方位</span><b id="n-az">–</b></div>
+      <div class="num"><span id="l-day">昼の長さ</span><b id="n-day">–</b></div>
     </div>
   </div>
   <div class="row">
@@ -83,7 +101,7 @@
   </div>
   <div class="foot">
     <span>※ 大きさ・距離は実際と違います　※ 授業用に、太陽は正午に南中するとしています</span>
-    <span id="version">v0.2.0</span>
+    <span id="version">v0.3.0</span>
   </div>
 </footer>
 
@@ -95,6 +113,6 @@
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
 <script src="vendor/CSS2DRenderer.js"></script>
-<script type="module" src="js/main.js?v=0.2.0"></script>
+<script type="module" src="js/main.js?v=0.3.0"></script>
 </body>
 </html>

@@ -241,6 +241,37 @@ export function earthTextures(W = 768, H = 384) {
   return { map: toTexture(mapC), aux: toTexture(auxC) };
 }
 
+/** 地球（シンプル版）：青い海と緑の大陸、白い氷。授業で場所の見当がつけばよい */
+export function simpleEarthTexture(W = 1024, H = 512) {
+  const c = canvas(W, H);
+  const g = c.getContext('2d');
+  const sea = g.createLinearGradient(0, 0, 0, H);
+  sea.addColorStop(0, '#2a6fc9');
+  sea.addColorStop(0.5, '#1f5fb8');
+  sea.addColorStop(1, '#2a6fc9');
+  g.fillStyle = sea;
+  g.fillRect(0, 0, W, H);
+  g.lineJoin = 'round';
+  g.lineWidth = 2;
+  LAND.forEach((pts, n) => {
+    const ice = n >= LAND.length - 3;
+    g.fillStyle = ice ? '#eef4ff' : '#4fae5e';
+    g.strokeStyle = ice ? '#c5d4f0' : '#2f7d43';
+    g.beginPath();
+    pts.forEach(([lon, lat], i) => {
+      const x = ((lon + 180) / 360) * W, y = ((90 - lat) / 180) * H;
+      if (i) g.lineTo(x, y); else g.moveTo(x, y);
+    });
+    g.closePath();
+    g.fill();
+    g.stroke();
+  });
+  g.strokeStyle = 'rgba(255,255,255,0.55)'; // 赤道
+  g.setLineDash([10, 8]);
+  g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  return toTexture(c);
+}
+
 /** 雲（白い部分ほど濃い） */
 export function cloudTexture(W = 512, H = 256) {
   const c = canvas(W, H);

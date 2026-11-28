@@ -5,6 +5,7 @@ import { skyMaterial } from '../objects/materials.js';
 import * as A from '../astro.js';
 import { getPlace } from '../state.js';
 import { YOU_COLOR } from './god.js';
+import { createDomeStars } from '../objects/sky.js';
 
 const THREE = window.THREE;
 export const DOME_R = 40;
@@ -111,6 +112,7 @@ export function createHumanView(stage, el) {
     set: makeLabel('日の入り', 'tag mini sun'),
   };
   for (const k in marks) scene.add(marks[k]);
+  const marksOn = { rise: false, noon: false, set: false };
 
   function rebuildPath(lat, dec) {
     const key = `${lat.toFixed(2)}|${dec.toFixed(2)}`;
@@ -122,7 +124,7 @@ export function createHumanView(stage, el) {
       pathMesh = null;
     }
     const pts = A.sunPath(lat, dec, 3).map((p) => domePoint(p.az, p.alt));
-    for (const k in marks) marks[k].visible = false;
+    for (const k in marks) marksOn[k] = false;
     if (pts.length < 2) return;
     const rs = A.sunriseSunset(lat, dec);
     const closed = rs.state === 'midnightSun';
@@ -133,12 +135,14 @@ export function createHumanView(stage, el) {
     if (rs.state === 'normal') {
       marks.rise.position.copy(domePoint(rs.azRise, 0, DOME_R + 1)).setY(-3);
       marks.set.position.copy(domePoint(rs.azSet, 0, DOME_R + 1)).setY(-3);
-      marks.rise.visible = marks.set.visible = true;
+      marksOn.rise = marksOn.set = true;
     }
     const c = A.culmination(lat, dec);
     marks.noon.position.copy(domePoint(c.side === 'N' ? 0 : 180, c.alt, DOME_R + 4.5));
-    marks.noon.visible = true;
+    marksOn.noon = true;
   }
+
+  const stars = createDomeStars(scene, domePoint, DOME_R);
 
   // --- 高度の線（あなた → 太陽、あなた → 太陽の真下の地平線） ---
   const altGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
@@ -214,6 +218,12 @@ export function createHumanView(stage, el) {
     sun.material.color.setRGB(1, 0.86 - 0.3 * low, 0.5 - 0.35 * low);
     glow.material.color.setRGB(1, 1 - 0.3 * low, 1 - 0.55 * low);
     view.background = bgNight.clone().lerp(bgDay, k).getHex();
+    stars.update(state, lat, 1 - k);
+    // 星の通り道を出しているときは、太陽の印を消して見やすくする
+    const sunMarks = !state.hidden.labels && state.track === 'none';
+    for (const m in marks) marks[m].visible = marksOn[m] && sunMarks;
+    view.hidden = state.hidden.human;
+    zenith.visible = A.culmination(lat, dec).alt < 72; // 南中の印と重なるときは消す
 
     // 高度の線
     const showAngle = up && p.alt > 1 && !state.hidden.numbers;

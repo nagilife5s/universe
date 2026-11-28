@@ -46,6 +46,24 @@ void main() {
   });
 }
 
+/** 地球（シンプル版）：昼側が明るく、夜側が暗い */
+export function simpleEarthMaterial(map) {
+  return new THREE.ShaderMaterial({
+    uniforms: { map: { value: map }, sunDir: { value: new THREE.Vector3(1, 0, 0) } },
+    vertexShader: WORLD_VERT,
+    fragmentShader: `
+uniform sampler2D map;
+uniform vec3 sunDir;
+varying vec2 vUv;
+varying vec3 vN;
+void main() {
+  float ndl = dot(normalize(vN), sunDir);
+  float light = 0.26 + 1.0 * smoothstep(-0.06, 0.9, ndl);
+  gl_FragColor = vec4(texture2D(map, vUv).rgb * light, 1.0);
+}`,
+  });
+}
+
 /** 雲：昼側だけ白く見える */
 export function cloudMaterial(map) {
   return new THREE.ShaderMaterial({

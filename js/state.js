@@ -9,6 +9,8 @@ export const PLACES = {
   sydney: { name: 'シドニー', lat: -34, lon: 151.2, label: 'シドニー（南緯34°）' },
 };
 
+export const NOTHING_HIDDEN = { human: false, numbers: false, labels: false, timeBands: false, clock: false, dirs: false };
+
 export const state = {
   mode: 'diurnal',
   T: makeT(12, 22, 12), // 通し時間（日）。その場所の地方時
@@ -16,9 +18,13 @@ export const state = {
   facing: 'S',
   playing: false,
   speed: 60, // 1秒あたりに進む分
-  target: 'sun',
-  problem: null,
-  hidden: { human: false, numbers: false, labels: false, timeBands: false },
+  showStars: true,
+  track: 'none', // 星の通り道：none / orion / cassiopeia / dipper / polaris / marker
+  marker: null, // 注目する星 {ra（度）, dec, name}
+  problem: null, // 問題のID
+  revealed: false, // 「予想したら確かめる」を押したか
+  timeLocked: false, // 問題で時刻を動かせない間 true
+  hidden: { ...NOTHING_HIDDEN },
   big: false,
 };
 

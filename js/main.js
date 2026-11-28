@@ -3,6 +3,8 @@ import { createGodView } from './views/god.js';
 import { createHumanView } from './views/human.js';
 import { state, setState, subscribe } from './state.js';
 import { setupControls } from './ui/controls.js';
+import { setupProblems } from './ui/problem.js';
+import { setupUrl, applyHash } from './ui/url.js';
 import { monthDayToDay } from './astro.js';
 
 function fatal(detail) {
@@ -41,8 +43,11 @@ function start() {
   };
   subscribe(update);
   setupControls({ stage, god });
+  setupProblems({ god });
   god.jump('earth', state.T, false);
   update();
+  applyHash(god); // URL に状態や問題があれば、それを開く
+  setupUrl(god);
 
   window.universe = { stage, god, human, state, setState }; // 確認用
 }

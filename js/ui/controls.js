@@ -1,6 +1,8 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
 import { state, setState, subscribe, PLACES, getPlace } from '../state.js';
 import * as A from '../astro.js';
+import { TRACKS } from '../data/stars.js';
+import { getTracked } from '../objects/sky.js';
 
 const $ = (id) => document.getElementById(id);
 const hm = (hours) => {
@@ -80,6 +82,16 @@ export function setupControls({ stage, god }) {
   }
   $('btn-big').addEventListener('click', () => setState({ big: !state.big }));
 
+  // ---- 星 ----
+  $('btn-stars').addEventListener('click', () => setState({ showStars: !state.showStars }));
+  const track = $('track');
+  for (const [key, t] of Object.entries(TRACKS)) track.add(new Option(key === 'none' ? '星の通り道' : '通り道：' + t.name, key));
+  track.addEventListener('change', () => {
+    const patch = { track: track.value, showStars: true };
+    if (track.value === 'cassiopeia' || track.value === 'dipper' || track.value === 'polaris') patch.facing = 'N';
+    setState(patch);
+  });
+
   // ---- 表示の更新 ----
   let trackKey = '';
   function render() {
@@ -97,14 +109,27 @@ export function setupControls({ stage, god }) {
     const q = (v) => (state.hidden.numbers ? '？' : v);
     const side = culm.side === 'N' ? '（北の空）' : culm.side === 'Z' ? '（天頂）' : '';
     $('n-culm').textContent = q(culm.alt.toFixed(1) + '°' + side);
-    $('n-alt').textContent = q(sun.alt >= 0 ? sun.alt.toFixed(1) + '°' : '地平線の下');
-    $('n-az').textContent = q(sun.alt >= 0 ? A.azName(sun.az) : '–');
-    const mins = Math.round(rs.dayHours * 60);
-    $('n-day').textContent = q(
-      rs.state === 'midnightSun' ? '24時間（白夜）'
-        : rs.state === 'polarNight' ? '0時間（極夜）'
-        : Math.floor(mins / 60) + '時間' + (mins % 60) + '分'
-    );
+    // 星の通り道を出しているときは、その星の位置を表示する
+    const tracked = getTracked(state);
+    const body = tracked ? A.altAz(tracked.ra, tracked.dec, A.lst(state.T), lat) : sun;
+    const who = tracked ? '星' : '太陽';
+    $('l-alt').textContent = who + 'の高度';
+    $('l-az').textContent = who + 'の方位';
+    $('n-alt').textContent = q(body.alt >= 0 ? body.alt.toFixed(1) + '°' : '地平線の下');
+    $('n-az').textContent = q(body.alt >= 0 ? A.azName(body.az) : '–');
+    if (tracked) {
+      $('l-day').textContent = '南中してから';
+      const H = body.H;
+      $('n-day').textContent = q(Math.abs(H) < 0.05 ? '0°（南中）' : (H > 0 ? '西へ ' : '東へ ') + Math.abs(H).toFixed(1) + '°');
+    } else {
+      $('l-day').textContent = '昼の長さ';
+      const mins = Math.round(rs.dayHours * 60);
+      $('n-day').textContent = q(
+        rs.state === 'midnightSun' ? '24時間（白夜）'
+          : rs.state === 'polarNight' ? '0時間（極夜）'
+          : Math.floor(mins / 60) + '時間' + (mins % 60) + '分'
+      );
+    }
 
     // スライダーの色と目盛り（日の出・南中・日の入り）
     const key = lat + '|' + dec.toFixed(2);
@@ -146,6 +171,12 @@ export function setupControls({ stage, god }) {
       b.classList.toggle('on', t.month === m && t.date === d);
     });
     place.value = state.place;
+    $('btn-stars').classList.toggle('on', state.showStars);
+    track.value = TRACKS[state.track] ? state.track : 'none';
+    // 問題で時刻が固定されている間は、時刻を動かせない
+    for (const el of [time, $('btn-back'), $('btn-fwd'), $('btn-play'), ...document.querySelectorAll('[data-date], [data-shift]'), place]) {
+      el.disabled = state.timeLocked;
+    }
     if (document.body.classList.contains('big') !== state.big) {
       document.body.classList.toggle('big', state.big);
       $('btn-big').setAttribute('aria-pressed', String(state.big));
