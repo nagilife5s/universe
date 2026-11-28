@@ -1,6 +1,7 @@
 // 人目線（地上から見る）：透明半球を外から見る。地球は止まっていると約束して、太陽が動く
 import { makeLabel } from '../renderer.js';
-import { glowTexture, groundTexture } from '../objects/textures.js';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js';
+import { skyMaterial } from '../objects/materials.js';
 import * as A from '../astro.js';
 import { getPlace } from '../state.js';
 import { YOU_COLOR } from './god.js';
@@ -32,11 +33,21 @@ export function createHumanView(stage, el) {
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(DOME_R, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0x8fc8ff, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })
-  );
+  const skyMat = skyMaterial();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), skyMat);
   scene.add(dome);
+  // 手前の半分はうすく描く（中が見えるように。夕焼けは手前側でも分かる）
+  const skyFront = skyMat.clone();
+  skyFront.side = THREE.FrontSide;
+  skyFront.uniforms.alpha.value = 0.22;
+  scene.add(new THREE.Mesh(dome.geometry, skyFront));
+  // 地平線の景色（山・木・家）
+  const scenery = new THREE.Mesh(
+    new THREE.CylinderGeometry(DOME_R * 0.985, DOME_R * 0.985, 3.4, 96, 1, true),
+    new THREE.MeshBasicMaterial({ map: horizonTexture(), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide })
+  );
+  scenery.position.y = 1.7;
+  scene.add(scenery);
 
   const lineMat = new THREE.MeshBasicMaterial({ color: 0xe8eeff });
   const rim = new THREE.Mesh(new THREE.TorusGeometry(DOME_R, 0.25, 6, 120), lineMat);
@@ -79,11 +90,11 @@ export function createHumanView(stage, el) {
   scene.add(you);
 
   // --- 太陽 ---
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(2.6, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffc93c }));
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(2.6, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffdc80 }));
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
   }));
-  glow.scale.set(22, 22, 1);
+  glow.scale.set(30, 30, 1);
   sun.add(glow);
   const sunLabel = makeLabel('太陽', 'tag sun');
   sunLabel.position.y = 5.5;
@@ -172,8 +183,8 @@ export function createHumanView(stage, el) {
   }
 
   // ---------- 状態 → 画面 ----------
-  const day = new THREE.Color(0x7cc4ff);
-  const night = new THREE.Color(0x26306e);
+  const bgDay = new THREE.Color(0x101c44);
+  const bgNight = new THREE.Color(0x060a1c);
   let lastFacing = null;
 
   function update(state) {
@@ -193,12 +204,16 @@ export function createHumanView(stage, el) {
     sun.visible = up;
     if (up) sun.position.copy(domePoint(p.az, Math.max(0, p.alt)));
 
-    // 空の色（昼は明るく、夜は暗く）
+    // 空・地面・太陽の色（昼は明るく、朝夕は赤く、夜は暗く）
     const k = Math.max(0, Math.min(1, (p.alt + 6) / 18));
-    dome.material.color.copy(night).lerp(day, k);
-    dome.material.opacity = 0.14 + 0.14 * k;
-    ground.material.color.setScalar(0.45 + 0.55 * k);
-    view.background = new THREE.Color(0x070b22).lerp(new THREE.Color(0x12204d), k).getHex();
+    skyMat.uniforms.sunDir.value.copy(domePoint(p.az, p.alt, 1));
+    skyFront.uniforms.sunDir.value.copy(skyMat.uniforms.sunDir.value);
+    const low = Math.max(0, Math.min(1, 1 - p.alt / 18)); // 太陽が低いほど赤い
+    ground.material.color.setRGB(0.3 + 0.7 * k, 0.3 + 0.7 * k - 0.1 * low * k, 0.36 + 0.64 * k - 0.22 * low * k);
+    scenery.material.color.copy(ground.material.color);
+    sun.material.color.setRGB(1, 0.86 - 0.3 * low, 0.5 - 0.35 * low);
+    glow.material.color.setRGB(1, 1 - 0.3 * low, 1 - 0.55 * low);
+    view.background = bgNight.clone().lerp(bgDay, k).getHex();
 
     // 高度の線
     const showAngle = up && p.alt > 1 && !state.hidden.numbers;
@@ -215,7 +230,7 @@ export function createHumanView(stage, el) {
       altLabel.element.textContent = `高度 ${p.alt.toFixed(1)}°`;
     }
     const showLabels = !state.hidden.labels;
-    sunLabel.visible = showLabels;
+    sunLabel.visible = showLabels && up;
     youLabel.element.textContent = `あなた（${place.name}）`;
   }
 

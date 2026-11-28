@@ -1,6 +1,7 @@
 // 神目線（宇宙から見る）：太陽・公転軌道・自転する地球・「あなた」・時刻帯
 import { makeLabel } from '../renderer.js';
-import { glowTexture, earthTexture, starField } from '../objects/textures.js';
+import { glowTexture, coronaTexture, sunTexture, earthTextures, cloudTexture, starField } from '../objects/textures.js';
+import { earthMaterial, cloudMaterial, atmosphereMaterial, sunMaterial } from '../objects/materials.js';
 import * as A from '../astro.js';
 import { getPlace } from '../state.js';
 
@@ -26,16 +27,15 @@ export function createGodView(stage, el) {
   controls.addEventListener('change', stage.requestRender);
 
   scene.add(starField());
-  scene.add(new THREE.AmbientLight(0xffffff, 0.3));
-  scene.add(new THREE.PointLight(0xfff2d0, 1.5, 0, 0));
 
   // --- 太陽 ---
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(SUN_R, 32, 16), new THREE.MeshBasicMaterial({ color: 0xffc93c }));
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
-  }));
-  glow.scale.set(SUN_R * 7, SUN_R * 7, 1);
-  sun.add(glow);
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(SUN_R, 48, 24), sunMaterial(sunTexture()));
+  const additive = { blending: THREE.AdditiveBlending, depthWrite: false, transparent: true };
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), ...additive }));
+  glow.scale.set(SUN_R * 5.2, SUN_R * 5.2, 1);
+  const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: coronaTexture(), ...additive }));
+  corona.scale.set(SUN_R * 11, SUN_R * 11, 1);
+  sun.add(corona, glow);
   const sunLabel = makeLabel('太陽', 'tag sun');
   sunLabel.position.set(0, -SUN_R - 3, 0);
   sun.add(sunLabel);
@@ -50,16 +50,14 @@ export function createGodView(stage, el) {
   scene.add(orbit);
 
   // --- 地球 ---
-  const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(EARTH_R, 48, 24),
-    new THREE.MeshLambertMaterial({ map: earthTexture() })
-  );
+  const tex = earthTextures();
+  const earthMat = earthMaterial(tex.map, tex.aux);
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 64, 32), earthMat);
   scene.add(earth);
-  const air = new THREE.Mesh(
-    new THREE.SphereGeometry(EARTH_R * 1.07, 32, 16),
-    new THREE.MeshBasicMaterial({ color: 0x7fc4ff, transparent: true, opacity: 0.16, side: THREE.BackSide, depthWrite: false })
-  );
-  earth.add(air);
+  const cloudMat = cloudMaterial(cloudTexture());
+  earth.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R * 1.012, 64, 32), cloudMat));
+  const airMat = atmosphereMaterial();
+  earth.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R * 1.12, 48, 24), airMat));
   // 地軸
   const axis = new THREE.Mesh(
     new THREE.CylinderGeometry(0.12, 0.12, EARTH_R * 3, 8),
@@ -216,6 +214,7 @@ export function createGodView(stage, el) {
 
     // 時刻帯と太陽の光
     const s = v3(A.sunDirection(T));
+    for (const m of [earthMat, cloudMat, airMat]) m.uniforms.sunDir.value.copy(s);
     const bandR = EARTH_R + 3.4;
     const put = (name, dLambda) => bands[name].position.copy(E).add(v3(A.eclipticToWorld(lambda + dLambda, bandR)));
     put('真昼', 0);
