@@ -1,10 +1,10 @@
 // 年周運動モード：地球が公転すると、同じ時刻に見える星座が変わる。黄道十二星座
-import { labelKit, registry, setText } from './kit.js?v=0.7.5';
-import { annualNumbers } from './annual-numbers.js?v=0.7.5';
-import { glowTexture } from '../objects/textures.js?v=0.7.5';
-import { ORBIT_R, DOME_R, YOU_COLOR } from '../constants.js?v=0.7.5';
-import { state, setState } from '../state.js?v=0.7.5';
-import * as A from '../astro.js?v=0.7.5';
+import { labelKit, registry, setText } from './kit.js?v=0.7.8';
+import { annualNumbers } from './annual-numbers.js?v=0.7.8';
+import { glowTexture } from '../objects/textures.js?v=0.7.8';
+import { ORBIT_R, DOME_R, YOU_COLOR } from '../constants.js?v=0.7.8';
+import { state, setState } from '../state.js?v=0.7.8';
+import * as A from '../astro.js?v=0.7.8';
 
 const THREE = window.THREE;
 const ZODIAC_R = 96; // 神目線で、黄道十二星座の名前を置く半径

@@ -1,10 +1,10 @@
 // 季節の変化モード：地軸の傾きで、南中高度と昼の長さが変わる。光の当たり方、東京とヤクーツク
-import { labelKit, registry, setText } from './kit.js?v=0.7.5';
-import { plainTexture } from '../objects/textures.js?v=0.7.5';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.7.5';
-import { seasonInset } from './season-inset.js?v=0.7.5';
-import { ORBIT_R, DOME_R } from '../constants.js?v=0.7.5';
-import * as A from '../astro.js?v=0.7.5';
+import { labelKit, registry, setText } from './kit.js?v=0.7.8';
+import { plainTexture } from '../objects/textures.js?v=0.7.8';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.7.8';
+import { seasonInset } from './season-inset.js?v=0.7.8';
+import { ORBIT_R, DOME_R } from '../constants.js?v=0.7.8';
+import * as A from '../astro.js?v=0.7.8';
 
 const THREE = window.THREE;
 const E = A.OBLIQUITY;

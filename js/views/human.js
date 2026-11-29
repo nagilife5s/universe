@@ -1,10 +1,10 @@
 // 人目線（地上から見る）：透明半球を外から見る。地球は止まっていると約束して、太陽が動く
-import { makeLabel, setText } from '../renderer.js?v=0.7.5';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.7.5';
-import { skyMaterial } from '../objects/materials.js?v=0.7.5';
-import * as A from '../astro.js?v=0.7.5';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.7.5';
-import { createDomeStars } from '../objects/sky.js?v=0.7.5';
+import { makeLabel, setText } from '../renderer.js?v=0.7.8';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.7.8';
+import { skyMaterial } from '../objects/materials.js?v=0.7.8';
+import * as A from '../astro.js?v=0.7.8';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.7.8';
+import { createDomeStars } from '../objects/sky.js?v=0.7.8';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -170,13 +170,22 @@ export function createHumanView(stage, el) {
     const box = el.getBoundingClientRect();
     const top = titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - box.top) : 0;
     let bottom = 0;
+    let side = 0;
     if (insetEl && !insetEl.hidden) {
-      // 枠は「向く方角」のボタンの上にある。ボタンの分はもとから地面に重なっているので、枠の高さだけよける
-      const buttonsTop = buttonsEl ? buttonsEl.getBoundingClientRect().top : box.bottom;
-      bottom = Math.max(0, Math.min(buttonsTop, box.bottom) - insetEl.getBoundingClientRect().top);
+      const r = insetEl.getBoundingClientRect();
+      if (r.width < rect.w * 0.6) {
+        side = Math.max(0, box.right - r.left); // 縦長の画面：枠は右はしにある。半球を左へ寄せる
+      } else {
+        // 枠は「向く方角」のボタンの上にある。ボタンの分はもとから地面に重なっているので、枠の高さだけよける
+        const buttonsTop = buttonsEl ? buttonsEl.getBoundingClientRect().top : box.bottom;
+        bottom = Math.max(0, Math.min(buttonsTop, box.bottom) - r.top);
+      }
     }
     const free = rect.h - top - bottom;
-    fit = Math.max(0.5, Math.min(1, free / rect.h));
+    // 横は、たて横の比が minAspect あれば半球が入る。足りない分は小さくする
+    const widthFit = (rect.w - side) / (rect.h * Math.max(view.minAspect, 0.01));
+    fit = Math.max(0.5, Math.min(1, free / rect.h, rect.w / rect.h >= view.minAspect ? widthFit : 1));
+    view.shift.x = -side / 2;
     view.shift.y = (top - bottom) / 2;
     placeCamera();
   };

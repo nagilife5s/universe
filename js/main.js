@@ -1,20 +1,20 @@
-import { createStage } from './renderer.js?v=0.7.5';
-import { createGodView } from './views/god.js?v=0.7.5';
-import { createHumanView } from './views/human.js?v=0.7.5';
-import { state, setState, subscribe, MODES, MODE_CAM } from './state.js?v=0.7.5';
-import { derive } from './derive.js?v=0.7.5';
-import { setupControls } from './ui/controls.js?v=0.7.5';
-import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.7.5';
-import { setupInset } from './ui/inset.js?v=0.7.5';
-import { registry } from './modes/kit.js?v=0.7.5';
-import { setupUrl, applyHash } from './ui/url.js?v=0.7.5';
-import { monthDayToDay } from './astro.js?v=0.7.5';
-import { createScaleView } from './views/scale.js?v=0.7.5';
-import { setupScaleUI } from './ui/scale-ui.js?v=0.7.5';
-import { createAnnualMode } from './modes/annual.js?v=0.7.5';
-import { createSeasonMode } from './modes/season.js?v=0.7.5';
-import { createMoonMode } from './modes/moon.js?v=0.7.5';
-import { createVenusMode } from './modes/venus.js?v=0.7.5';
+import { createStage } from './renderer.js?v=0.7.8';
+import { createGodView } from './views/god.js?v=0.7.8';
+import { createHumanView } from './views/human.js?v=0.7.8';
+import { state, setState, subscribe, getPlace, MODES, MODE_CAM } from './state.js?v=0.7.8';
+import { derive } from './derive.js?v=0.7.8';
+import { setupControls } from './ui/controls.js?v=0.7.8';
+import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.7.8';
+import { setupInset } from './ui/inset.js?v=0.7.8';
+import { registry } from './modes/kit.js?v=0.7.8';
+import { setupUrl, applyHash } from './ui/url.js?v=0.7.8';
+import { monthDayToDay } from './astro.js?v=0.7.8';
+import { createScaleView } from './views/scale.js?v=0.7.8';
+import { setupScaleUI } from './ui/scale-ui.js?v=0.7.8';
+import { createAnnualMode } from './modes/annual.js?v=0.7.8';
+import { createSeasonMode } from './modes/season.js?v=0.7.8';
+import { createMoonMode } from './modes/moon.js?v=0.7.8';
+import { createVenusMode } from './modes/venus.js?v=0.7.8';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;
@@ -99,6 +99,8 @@ function start() {
       const day = Math.floor(state.T);
       // モードに合う時刻と星の表示から始める
       const patch = { mode, playing: false, zPlaying: false, showStars: false, track: 'none', eclipse: false };
+      // 向きは、太陽や月が通る側へもどす（金星で西を向いたまま、ほかのモードへ行かないように）
+      if (mode !== 'scale') patch.facing = getPlace().lat < 0 ? 'N' : 'S';
       if (mode === 'annual') patch.T = day + 21 / 24;
       if (mode === 'season') patch.T = day + 0.5;
       if (mode === 'moon' || mode === 'venus') {

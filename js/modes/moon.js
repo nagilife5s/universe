@@ -1,10 +1,10 @@
 // 月のモード：月の位置と満ち欠け。日食・月食（月の通り道の傾き）
-import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.7.5';
-import { plainTexture } from '../objects/textures.js?v=0.7.5';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.7.5';
-import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.7.5';
-import { state, setState, getPlace } from '../state.js?v=0.7.5';
-import * as A from '../astro.js?v=0.7.5';
+import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.7.8';
+import { plainTexture } from '../objects/textures.js?v=0.7.8';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.7.8';
+import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.7.8';
+import { state, setState, getPlace } from '../state.js?v=0.7.8';
+import * as A from '../astro.js?v=0.7.8';
 
 const THREE = window.THREE;
 const MOON_ORBIT = 13; // 神目線での月の通り道の半径（実際よりずっと近くにかいている）
@@ -122,7 +122,7 @@ export function createMoonMode({ god, human }) {
     shadow.quaternion.setFromUnitVectors(Y, sunDir.clone().negate());
     shadowLabel.visible = flatLabel.visible = tiltLabel.visible = ecl && labelsOn;
     // 札は画面のはしで切れないよう、地球の近くに置く
-    shadowLabel.position.copy(E).addScaledVector(sunDir, -(MOON_ORBIT + 5)).addScaledVector(Y, -3);
+    shadowLabel.position.copy(E).addScaledVector(sunDir, -(SHADOW_LEN + EARTH_R)).addScaledVector(Y, -3); // かげの先（月の札と重ならない所）
     flatLabel.position.copy(E).add(v3(A.eclipticToWorld(d.lambda + st.moonNode + 90, MOON_ORBIT * 0.75))).setY(-4);
     tiltLabel.position.copy(E).add(at(st.moonNode + 90).multiplyScalar(0.8)).addScaledVector(Y, 5);
     const solar = kind === 'solar' && moonOn;

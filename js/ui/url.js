@@ -1,11 +1,11 @@
 // URL と状態の同期。問題は #q=06-2 だけ（答えは入れない）。
 // 自由操作は #mode=diurnal&date=12-22&t=14:00&place=tokyo&face=S&track=orion
-import { state, setState, subscribe, PLACES, MODES } from '../state.js?v=0.7.5';
-import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.7.5';
-import { TRACKS } from '../data/stars.js?v=0.7.5';
-import { findProblem } from '../data/problems.js?v=0.7.5';
-import { openProblem } from './problem.js?v=0.7.5';
-import * as A from '../astro.js?v=0.7.5';
+import { state, setState, subscribe, PLACES, MODES } from '../state.js?v=0.7.8';
+import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.7.8';
+import { TRACKS } from '../data/stars.js?v=0.7.8';
+import { findProblem } from '../data/problems.js?v=0.7.8';
+import { openProblem } from './problem.js?v=0.7.8';
+import * as A from '../astro.js?v=0.7.8';
 
 export function buildHash() {
   if (state.problem) return '#q=' + state.problem;

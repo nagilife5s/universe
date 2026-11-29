@@ -359,8 +359,14 @@ body.time-locked .mode-row { pointer-events: none; opacity: 0.45; }
   body.big #bar { --s: 1.1; gap: 4px; }
   body.big #bar .row { gap: 10px; row-gap: 4px; }
   body.big .num { min-width: 0; padding: 1px 8px; }
+  body.big #inset, body.big .legend { --s: 1.08; }
+  body.big #inset { bottom: calc(40px * 1.3 + 16px); }
 }
 @media (max-width: 899px), (orientation: portrait) {
+  /* 縦長の画面は人目線が横に長いので、説明の枠は右はしに縦長で置く（半球は左へ寄せる） */
+  #inset { left: auto; right: 12px; top: calc(40px * var(--s) + 18px); bottom: auto; width: min(44%, calc(350px * var(--s))); }
+  #inset .cols { flex-direction: column; gap: 4px; text-align: center; }
+  #inset .col.light { flex-direction: column; gap: 2px; }
   .mode-row .sep { display: none; }
   body.mode-scale #btn-big { margin-left: auto; }
 }
