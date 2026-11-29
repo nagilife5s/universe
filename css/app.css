@@ -273,3 +273,50 @@ body.mode-scale #scale-bar {
   #scale-info { position: absolute; top: auto; bottom: 10px; left: 12px; right: 12px; width: auto; }
   #scale .view-note { display: none; }
 }
+
+/* ---------- モードごとの操作の行と、人目線の右上の説明 ---------- */
+.mode-row { display: none; flex-wrap: wrap; }
+body.mode-annual .mode-row[data-for="annual"], body.mode-moon .mode-row[data-for="moon"],
+body.mode-venus .mode-row[data-for="venus"] { display: flex; }
+#eclipse-tools { display: none; }
+body.eclipse #eclipse-tools { display: flex; }
+.slider {
+  -webkit-appearance: none; appearance: none; flex: 1; min-width: 140px; height: calc(14px * var(--s)); margin: 0;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.4); background: linear-gradient(90deg, #2a3050, #fff6d8 50%, #2a3050);
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: calc(30px * var(--s)); height: calc(30px * var(--s)); border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff, #e6e6e0 60%, #9a9a94); border: 3px solid #fff; cursor: grab;
+}
+.slider::-moz-range-thumb { width: calc(26px * var(--s)); height: calc(26px * var(--s)); border-radius: 50%; background: #e6e6e0; border: 3px solid #fff; }
+#venus-angle { background: linear-gradient(90deg, #6a5a30, #fff2c8 50%, #6a5a30); }
+#inset {
+  position: absolute; bottom: 10px; right: 12px; z-index: 3; pointer-events: none;
+  width: min(44%, calc(250px * var(--s))); text-align: center;
+  background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; padding: 6px 10px 8px;
+  font-size: calc(13px * var(--s)); line-height: 1.4;
+}
+#inset p { margin: 2px 0; }
+#inset b { color: #ffe59a; }
+#inset .formula { font-size: calc(16px * var(--s)); font-weight: 800; }
+#inset .alert { color: #ffb84a; font-weight: 800; }
+#inset canvas { width: calc(132px * var(--s)); height: auto; display: block; margin: 2px auto; }
+#inset svg { max-width: 100%; height: auto; }
+#inset table { width: 100%; border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+#inset th, #inset td { padding: 1px 4px; border-top: 1px solid var(--line); }
+#inset tr.me th, #inset tr.me td { color: #ffe59a; font-weight: 800; }
+#inset .q {
+  width: 2.2em; height: 2.2em; line-height: 2.2em; margin: 8px auto; border-radius: 50%; font-size: calc(40px * var(--s)); font-weight: 800;
+  border: 3px dashed var(--human); color: var(--human);
+}
+.label.tag.star.sun { border-color: var(--sun); color: #ffe59a; }
+body.mode-moon #day-star-note, body.mode-venus #day-star-note { display: none; }
+@media (max-width: 899px), (orientation: portrait) {
+  #inset { width: min(46%, 230px); }
+}
+
+/* 説明の枠があるモードでは、向きのボタンを左半分におさめる。問題で固定中は、モードの操作もできない */
+#inset { z-index: 4; }
+#cover { z-index: 5; }
+#human.has-inset .view-buttons { max-width: 52%; }
+body.time-locked .mode-row { pointer-events: none; opacity: 0.45; }

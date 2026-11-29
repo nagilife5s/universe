@@ -1,15 +1,17 @@
 // URL と状態の同期。問題は #q=06-2 だけ（答えは入れない）。
 // 自由操作は #mode=diurnal&date=12-22&t=14:00&place=tokyo&face=S&track=orion
-import { state, setState, subscribe, PLACES, MODES } from '../state.js?v=0.5.1';
-import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.5.1';
-import { TRACKS } from '../data/stars.js?v=0.5.1';
-import { findProblem } from '../data/problems.js?v=0.5.1';
-import { openProblem } from './problem.js?v=0.5.1';
-import * as A from '../astro.js?v=0.5.1';
+import { state, setState, subscribe, PLACES, MODES } from '../state.js?v=0.6.3';
+import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.6.3';
+import { TRACKS } from '../data/stars.js?v=0.6.3';
+import { findProblem } from '../data/problems.js?v=0.6.3';
+import { openProblem } from './problem.js?v=0.6.3';
+import * as A from '../astro.js?v=0.6.3';
 
 export function buildHash() {
   if (state.problem) return '#q=' + state.problem;
   if (state.mode === 'scale') return '#mode=scale&z=' + state.z.toFixed(2);
+  const extra = state.mode === 'moon' ? '&moon=' + Math.round(state.moonPhase) + (state.eclipse ? '&ecl=1&node=' + Math.round(state.moonNode) : '')
+    : state.mode === 'venus' ? '&venus=' + Math.round(state.venusAngle) : '';
   const t = A.splitT(A.roundToMinute(state.T));
   const total = Math.round(t.minutes);
   const parts = [
@@ -20,7 +22,7 @@ export function buildHash() {
     'face=' + state.facing,
   ];
   if (state.showStars && TRACKS[state.track] && state.track !== 'none') parts.push('track=' + state.track);
-  return '#' + parts.join('&');
+  return '#' + parts.join('&') + extra;
 }
 
 /** URL の文字列を、状態に入れる値にする。おかしな値は捨てる */
@@ -32,6 +34,11 @@ export function parseHash(hash, nowT) {
   if (MODES.includes(params.get('mode'))) patch.mode = params.get('mode');
   const z = Number(params.get('z'));
   if (params.get('z') !== null && Number.isFinite(z)) patch.z = Math.max(Z_MIN, Math.min(Z_MAX, z));
+  for (const [key, name] of [['moon', 'moonPhase'], ['venus', 'venusAngle'], ['node', 'moonNode']]) {
+    const v = Number(params.get(key));
+    if (params.get(key) !== null && Number.isFinite(v)) patch[name] = ((v % 360) + 360) % 360;
+  }
+  if (params.get('ecl') === '1') patch.eclipse = true;
   let day = null, minutes = null;
   const d = /^(\d{1,2})-(\d{1,2})$/.exec(params.get('date') || '');
   if (d) {

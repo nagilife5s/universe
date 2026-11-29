@@ -4,19 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.5.1">
+<link rel="stylesheet" href="css/app.css?v=0.6.3">
 </head>
 <body>
 <header id="header">
   <h1><span class="logo">✦</span>Universe</h1>
   <nav id="modes" aria-label="モード">
     <button class="tab on" data-mode="diurnal">日周運動</button>
-    <button class="tab" disabled title="準備中">年周運動</button>
-    <button class="tab" disabled title="準備中">季節の変化</button>
-    <button class="tab" disabled title="準備中">月</button>
-    <button class="tab" disabled title="準備中">金星</button>
+    <button class="tab" data-mode="annual">年周運動</button>
+    <button class="tab" data-mode="season">季節の変化</button>
+    <button class="tab" data-mode="moon">月</button>
+    <button class="tab" data-mode="venus">金星</button>
     <button class="tab" data-mode="scale">宇宙の広さ</button>
-    <span class="soon">点線は準備中</span>
   </nav>
   <div id="clock">
     <span id="clock-date"></span><span id="clock-time"></span>
@@ -53,6 +52,7 @@
       <select id="track" class="chip" aria-label="星の通り道"></select>
     </div>
     <div class="view-note" id="day-star-note" hidden>昼は空が明るくて見えないが、星はある</div>
+    <div id="inset" hidden></div>
     <div id="cover" hidden>
       <div class="cover-mark">？</div>
       <p><b>人目線はかくれています</b></p>
@@ -122,6 +122,44 @@
       <div class="num"><span id="l-day">昼の長さ</span><b id="n-day">–</b></div>
     </div>
   </div>
+  <div class="row mode-row" data-for="annual">
+    <span class="hint">同じ時刻のまま</span>
+    <button class="chip" id="btn-month-back">◀ 1か月もどす</button>
+    <button class="chip" id="btn-month-fwd">1か月進める ▶</button>
+    <span class="sep"></span>
+    <span class="hint">時刻</span>
+    <button class="chip" data-hour="18">夕方（18時）</button>
+    <button class="chip" data-hour="21">21時</button>
+    <button class="chip" data-hour="0">真夜中（0時）</button>
+    <button class="chip" data-hour="6">明け方（6時）</button>
+  </div>
+  <div class="row mode-row" data-for="moon">
+    <span class="hint">月の位置</span>
+    <input id="moon-phase" class="slider" type="range" min="0" max="360" step="1" aria-label="月の位置">
+    <button class="chip" data-phase="0">新月</button>
+    <button class="chip" data-phase="40">三日月</button>
+    <button class="chip" data-phase="90">上弦</button>
+    <button class="chip" data-phase="180">満月</button>
+    <button class="chip" data-phase="270">下弦</button>
+    <span class="sep"></span>
+    <button class="chip" id="btn-eclipse">日食・月食</button>
+    <span class="group" id="eclipse-tools">
+      <button class="chip" data-ecl="solar">日食のならび</button>
+      <button class="chip" data-ecl="lunar">月食のならび</button>
+      <button class="chip" data-ecl="none">ふつうの満月</button>
+    </span>
+  </div>
+  <div class="row mode-row" data-for="venus">
+    <span class="hint">金星の位置</span>
+    <input id="venus-angle" class="slider" type="range" min="0" max="360" step="1" aria-label="金星の位置">
+    <button class="chip" data-venus="316">よいの明星</button>
+    <button class="chip" data-venus="350">内合の前</button>
+    <button class="chip" data-venus="44">明けの明星</button>
+    <button class="chip" data-venus="180">外合</button>
+    <span class="sep"></span>
+    <button class="chip" data-sky="evening">夕方の空</button>
+    <button class="chip" data-sky="morning">明け方の空</button>
+  </div>
   <div class="row">
     <div class="group" id="transport">
       <button class="chip icon" id="btn-back" title="1時間もどす">◀ 1時間</button>
@@ -143,7 +181,7 @@
   </div>
   <div class="foot">
     <span>※ 授業用に、太陽は正午に南中するとしています</span>
-    <span id="version">v0.5.1</span>
+    <span id="version">v0.6.3</span>
   </div>
 </footer>
 
@@ -152,9 +190,9 @@
   <p id="fatal-detail"></p>
 </div>
 
-<script src="vendor/three.min.js?v=0.5.1"></script>
-<script src="vendor/OrbitControls.js?v=0.5.1"></script>
-<script src="vendor/CSS2DRenderer.js?v=0.5.1"></script>
-<script type="module" src="js/main.js?v=0.5.1"></script>
+<script src="vendor/three.min.js?v=0.6.3"></script>
+<script src="vendor/OrbitControls.js?v=0.6.3"></script>
+<script src="vendor/CSS2DRenderer.js?v=0.6.3"></script>
+<script type="module" src="js/main.js?v=0.6.3"></script>
 </body>
 </html>

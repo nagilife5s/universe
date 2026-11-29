@@ -288,3 +288,85 @@ export function horizonToWorld(T, lat, az, alt) {
   const H = atan2(-cos(alt) * sin(az), sin(alt) * cos(lat) - cos(alt) * sin(lat) * cos(az));
   return equatorialToWorld(lst(T) - H, dec);
 }
+
+// ---------- 黄道（太陽の通り道）と黄道十二星座 ----------
+
+/** 黄経・黄緯 → 赤経・赤緯 */
+export function eclipticToEquatorial(lon, lat = 0) {
+  const x = cos(lat) * cos(lon);
+  const y = cos(lat) * sin(lon) * cos(OBLIQUITY) - sin(lat) * sin(OBLIQUITY);
+  const z = cos(lat) * sin(lon) * sin(OBLIQUITY) + sin(lat) * cos(OBLIQUITY);
+  return { ra: norm360(atan2(y, x)), dec: asin(z) };
+}
+
+/** 黄道上の点（黄経 lon、黄緯 lat）の高度・方位 */
+export function eclipticAltAz(lon, lat, T, placeLat) {
+  const e = eclipticToEquatorial(lon, lat);
+  return altAz(e.ra, e.dec, lst(T), placeLat);
+}
+
+// 教科書の図に合わせて、30°ずつ等しく分ける（1月の太陽は、いて座の方向）
+export const ZODIAC = ['いて座', 'やぎ座', 'みずがめ座', 'うお座', 'おひつじ座', 'おうし座', 'ふたご座', 'かに座', 'しし座', 'おとめ座', 'てんびん座', 'さそり座'];
+/** 黄経 → 黄道十二星座の番号（0 = いて座） */
+export function zodiacIndex(lon) {
+  return Math.floor(norm360(lon - 270) / 30) % 12;
+}
+/** 星座の中心の黄経 */
+export function zodiacCenter(i) {
+  return norm360(285 + 30 * i);
+}
+
+// ---------- 月 ----------
+export const MOON_MONTH = 29.53; // 満ち欠けの周期（日）
+export const MOON_TILT = 5.1; // 月の通り道（白道）の、黄道に対する傾き
+
+/** 月の黄緯。phase = 太陽から東へはなれた角度（0 新月、90 上弦、180 満月）、node = 通り道が黄道と交わる向き */
+export function moonLatitude(phase, node) {
+  return MOON_TILT * sin(phase - node);
+}
+/** 月の光っている割合（0 = 新月、1 = 満月） */
+export function moonLit(phase) {
+  return (1 - cos(phase)) / 2;
+}
+/** 月の形の名前 */
+export function moonName(phase) {
+  const p = norm360(phase);
+  if (p < 8 || p > 352) return '新月';
+  if (p < 78) return '三日月（新月のあと）';
+  if (p <= 102) return '上弦の月';
+  if (p < 172) return '上弦をすぎた月';
+  if (p <= 188) return '満月';
+  if (p < 258) return '満月をすぎた月';
+  if (p <= 282) return '下弦の月';
+  return '新月の前の細い月';
+}
+/**
+ * 日食・月食が起こるか。太陽・月・地球がほぼ一直線のときだけ起こる
+ * @returns {'solar'|'lunar'|null}
+ */
+export function eclipseKind(phase, node) {
+  const p = norm360(phase);
+  const lat = Math.abs(moonLatitude(p, node));
+  if ((p < 4 || p > 356) && lat < 1.2) return 'solar';
+  if (Math.abs(p - 180) < 4 && lat < 0.9) return 'lunar';
+  return null;
+}
+
+// ---------- 金星（円軌道。太陽からの距離は地球の 0.723 倍） ----------
+export const VENUS_A = 0.723;
+
+/**
+ * 金星の見え方。angle = 太陽から見た「金星 − 地球」の角度（0 = 内合：地球と太陽の間、180 = 外合：太陽の向こう）
+ * @returns {{elong:number, dist:number, lit:number, size:number}}
+ *   elong = 太陽からの角度（＋は東：夕方の西の空、−は西：明け方の東の空）
+ *   dist = 地球からの距離（天文単位）、lit = 光って見える割合、size = いちばん小さいときを1とした見かけの大きさ
+ */
+export function venusView(angle) {
+  const vx = VENUS_A * cos(angle), vy = VENUS_A * sin(angle);
+  const dx = vx - 1, dy = vy; // 地球（1, 0）→ 金星
+  const dist = Math.hypot(dx, dy);
+  const elong = norm180(atan2(dy, dx) - 180);
+  // 金星から見た、太陽と地球のなす角
+  const cosA = (-vx * -dx + -vy * -dy) / (VENUS_A * dist);
+  return { elong, dist, lit: (1 + cosA) / 2, size: (1 + VENUS_A) / dist };
+}

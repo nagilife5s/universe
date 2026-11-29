@@ -212,6 +212,16 @@ export function simpleEarthTexture(W = 1024, H = 512) {
   return toTexture(c);
 }
 
+/** 月や金星の表面（1色に、ノイズでむらをつける） */
+export function plainTexture(base = [200, 200, 200], amp = 0.35, W = 256, H = 128) {
+  const c = canvas(W, H);
+  paintSphere(c, (d, o, x, y, z) => {
+    const n = 1 - amp + amp * 2 * fbm(x * 4, y * 4, z * 4, 4) * 0.9;
+    d[o] = base[0] * n; d[o + 1] = base[1] * n; d[o + 2] = base[2] * n; d[o + 3] = 255;
+  });
+  return toTexture(c);
+}
+
 // ---------- 地上（人目線） ----------
 /** 草地 */
 export function groundTexture(size = 384) {

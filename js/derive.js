@@ -1,7 +1,7 @@
 // 状態から計算で決まる値を、1回だけ計算してみんなで使う（神目線・人目線・数値パネルで食い違わないように）
-import { state, getPlace, getVersion } from './state.js?v=0.5.1';
-import { STARS, TRACKS } from './data/stars.js?v=0.5.1';
-import * as A from './astro.js?v=0.5.1';
+import { state, getPlace, getVersion } from './state.js?v=0.6.3';
+import { STARS, TRACKS } from './data/stars.js?v=0.6.3';
+import * as A from './astro.js?v=0.6.3';
 
 /** いま「通り道」を描いている星（なければ null）。ra は度 */
 export function getTracked(s = state) {

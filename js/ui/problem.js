@@ -1,8 +1,8 @@
 // 問題モード：問題を選ぶ → 状況をセット → 予想 → 「予想したら確かめる」で表示
-import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.5.1';
-import { PROBLEMS, findProblem } from '../data/problems.js?v=0.5.1';
-import { getTracked } from '../derive.js?v=0.5.1';
-import * as A from '../astro.js?v=0.5.1';
+import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.6.3';
+import { PROBLEMS, findProblem } from '../data/problems.js?v=0.6.3';
+import { getTracked } from '../derive.js?v=0.6.3';
+import * as A from '../astro.js?v=0.6.3';
 
 const $ = (id) => document.getElementById(id);
 
@@ -25,6 +25,7 @@ export function openProblem(id, god) {
   const ghost = star ? A.altAz(star.ra, star.dec, A.lst(T), PLACES[p.place].lat) : null;
   setState({
     T, place: p.place, facing: p.facing, playing: false, showStars, track, marker, ghost,
+    mode: p.mode || 'diurnal', eclipse: false, ...(p.set || {}),
     problem: p.id, revealed: false, timeLocked: p.time === 'fixed', hidden,
   });
   if (god && p.cam) god.jump(p.cam, false);
@@ -69,12 +70,13 @@ export function setupProblems({ god, stage }) {
     const p = findProblem(state.problem);
     if (!p || !p.step || stepping) return;
     const from = state.T;
-    const to = from + p.step / 24;
+    const byDays = typeof p.step === 'object'; // 日数で進めるときは、時刻を変えずに1日ずつ進める
+    const to = from + (byDays ? p.step.days : p.step / 24);
     let t = 0;
     setState({ playing: false });
     stepping = stage.animate((dt) => {
-      t = Math.min(1, t + dt / 1.6);
-      setState({ T: from + (to - from) * t });
+      t = Math.min(1, t + dt / (byDays ? 2.4 : 1.6));
+      setState({ T: byDays ? from + Math.round((to - from) * t) : from + (to - from) * t });
       if (t >= 1) {
         stepping = null;
         return false;
@@ -102,7 +104,10 @@ export function setupProblems({ god, stage }) {
     $('btn-reveal').hidden = state.revealed || covered; // かくれている間は、覆いの上のボタンを使う
     const step = $('btn-step');
     step.hidden = !(state.revealed && p.step);
-    if (p.step) step.textContent = p.step > 0 ? p.step + '時間進める ▶' : '◀ ' + -p.step + '時間もどす';
+    if (p.step) {
+      step.textContent = typeof p.step === 'object' ? (p.step.days >= 28 ? '1か月進める ▶' : p.step.days + '日進める ▶')
+        : p.step > 0 ? p.step + '時間進める ▶' : '◀ ' + -p.step + '時間もどす';
+    }
   }
   subscribe(render);
   render();

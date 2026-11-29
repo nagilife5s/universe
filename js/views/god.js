@@ -1,11 +1,11 @@
 // 神目線（宇宙から見る）：太陽・公転軌道・自転する地球・「あなた」・時刻帯
-import { makeLabel } from '../renderer.js?v=0.5.1';
-import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.5.1';
-import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.5.1';
-import { createSpaceStars } from '../objects/sky.js?v=0.5.1';
-import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.5.1';
-import * as A from '../astro.js?v=0.5.1';
-import { getPlace } from '../state.js?v=0.5.1';
+import { makeLabel } from '../renderer.js?v=0.6.3';
+import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.6.3';
+import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.6.3';
+import { createSpaceStars } from '../objects/sky.js?v=0.6.3';
+import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.6.3';
+import * as A from '../astro.js?v=0.6.3';
+import { getPlace } from '../state.js?v=0.6.3';
 
 const THREE = window.THREE;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -110,7 +110,7 @@ export function createGodView(stage, el) {
   let cancelTween = null;
   let onCamera = () => {};
   const yAxis = new THREE.Vector3(0, 1, 0);
-  const scopeOf = (k) => (k.startsWith('earth') ? 'earth' : 'all');
+  const scopeOf = (k) => (k.startsWith('earth') || k === 'moon' ? 'earth' : 'all');
 
   function poseFor(k, T) {
     const E = v3(A.earthPosition(T, ORBIT_R));
@@ -119,19 +119,22 @@ export function createGodView(stage, el) {
     const south = getPlace().lat < 0; // 南半球は、下から見上げる（「あなた」が見える側）
     if (k === 'earth') return { target: E, pos: E.clone().addScaledVector(q, 15).addScaledVector(yAxis, south ? -16 : 25) };
     if (k === 'earthTop') return { target: E, pos: E.clone().addScaledVector(yAxis, 30).addScaledVector(q, 0.05) };
+    if (k === 'moon') return { target: E, pos: E.clone().addScaledVector(yAxis, 58).addScaledVector(q, 0.1) }; // 月の通り道まで入る高さ
+    if (k === 'wide') return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 150, 215) }; // 黄道十二星座まで入る広さ
     if (k === 'allTop') return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 215, 0.2) };
     return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 95, 150) };
   }
   function applyLimits() {
     const near = scopeOf(kind) === 'earth';
     controls.minDistance = near ? 12 : 60;
-    controls.maxDistance = near ? 70 : 260;
+    controls.maxDistance = near ? 90 : 320;
   }
   /** 見方を変える。前の動きが残っていたら止めてから動かす */
   function jump(k, animate = true) {
     if (cancelTween) cancelTween();
     kind = k;
     applyLimits();
+    onCamera(); // ボタンの表示を合わせる
     const snap = () => {
       const to = poseFor(kind, currentT);
       camera.position.copy(to.pos);
@@ -174,7 +177,7 @@ export function createGodView(stage, el) {
   // ---------- 状態 → 画面 ----------
   const basis = new THREE.Matrix4();
   const up = new THREE.Vector3(0, 1, 0);
-  const flags = { atPole: false, hideLabels: false, showBands: true, hideDirs: false };
+  const flags = { atPole: false, hideLabels: false, showBands: true, hideDirs: false, simple: false };
 
   function update(state, d) {
     const T = d.T;
@@ -233,7 +236,8 @@ export function createGodView(stage, el) {
     flags.atPole = d.atPole;
     flags.hideLabels = state.hidden.labels;
     flags.showBands = !state.hidden.timeBands && !state.hidden.labels;
-    flags.hideDirs = state.hidden.dirs;
+    flags.hideDirs = state.hidden.dirs || state.mode === 'moon';
+    flags.simple = state.mode === 'moon'; // 月のモードでは、地球のまわりの文字をへらす
     spaceStars.update(state);
   }
 
@@ -245,19 +249,19 @@ export function createGodView(stage, el) {
     you.getWorldPosition(tmpP);
     tmpN.copy(tmpP).sub(earth.position).normalize();
     const facing = tmpN.dot(tmpV.copy(tmpP).sub(camera.position).normalize()) < 0.15;
-    const near = camera.position.distanceTo(earth.position) < 75;
+    const near = camera.position.distanceTo(earth.position) < 95;
     youLabel.visible = facing && near && !flags.hideLabels;
     const showDirs = facing && near && !flags.atPole && !flags.hideLabels && !flags.hideDirs;
     for (const k in dirLabels) dirLabels[k].visible = showDirs;
-    axisLabel.visible = near && !flags.hideDirs; // 方位を考える問題では、地軸の文字が手がかりになるので消す
+    axisLabel.visible = near && !flags.hideDirs && !flags.simple; // 方位を考える問題では、地軸の文字が手がかりになるので消す
     rays.visible = near;
-    rayLabel.visible = near;
+    rayLabel.visible = near && !flags.simple;
     earthLabel.visible = !near;
     for (const k in bands) bands[k].visible = near && flags.showBands;
   };
 
   return {
-    view, controls, update, jump,
+    view, scene, camera, controls, update, jump,
     getScope: () => scopeOf(kind),
     isTop: () => kind.endsWith('Top'),
     onCameraChange: (fn) => { onCamera = fn; },

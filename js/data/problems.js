@@ -9,6 +9,9 @@
 //   marker … 注目する星。atCulmination: true なら「その日時に南中している星」にする
 //   step   … 押した後に出す「○時間進める／もどす」ボタン（時間。マイナスはもどす）
 //   answer … 押した後に出す、確かめ方や答えの1行
+//   mode   … どのモードの問題か（書かなければ日周運動）
+//   set    … そのほかの状態（月の位置 moonPhase、金星の位置 venusAngle など）
+//   hide の inset … 人目線の右下の説明（月や金星の形、南中高度の式）
 //
 // ※ 文面は 2026-11 時点のワークシート（04〜06）から拾った下書き。先生の確認待ち
 export const PROBLEMS = [
@@ -86,6 +89,92 @@ export const PROBLEMS = [
     date: [12, 25], hour: 18, place: 'tokyo', facing: 'N', cam: 'earth', track: 'cassiopeia',
     hide: ['track', 'numbers'], time: 'fixed', step: 2,
     answer: '「2時間進める」を2回押そう。北極星を中心に反時計回りに、4時間で60°動く。',
+  },
+  // ---------- 年周運動 ----------
+  {
+    id: '07-1', sheet: '07 星の年周運動', mode: 'annual',
+    title: '1か月後の星',
+    text: '11月1日21時に南中した星を観察しました。1か月後の12月1日21時には、この星はどの位置に見えますか。',
+    date: [11, 1], hour: 21, place: 'tokyo', facing: 'S', cam: 'wide',
+    marker: { atCulmination: true, dec: 0, name: '南中していた星' },
+    hide: ['track', 'numbers'], time: 'fixed', step: { days: 30 },
+    answer: '「1か月進める」を押そう。同じ時刻に見ると、1か月で30°西へ動く（1日に約1°）。',
+  },
+  {
+    id: '07-2', sheet: '07 星の年周運動', mode: 'annual',
+    title: '同じ場所にもどる日',
+    text: '11月1日21時に南中した星が、21時に同じ場所（南中）にもどってくるのは、次はいつですか。',
+    date: [11, 1], hour: 21, place: 'tokyo', facing: 'S', cam: 'wide',
+    marker: { atCulmination: true, dec: 0, name: '南中していた星' },
+    hide: ['track', 'numbers'], time: 'fixed', step: { days: 30 },
+    answer: '1か月に30°ずつ西へ動くので、12か月後（1年後の11月1日）にもどる。「1か月進める」で確かめよう。',
+  },
+  {
+    id: '07-3', sheet: '07 星の年周運動', mode: 'annual',
+    title: '黄道十二星座',
+    text: '1月の真夜中、南の空に見える黄道十二星座は何ですか。太陽と同じ方向にあって見えない星座も考えましょう。',
+    date: [1, 15], hour: 0, place: 'tokyo', facing: 'S', cam: 'wide',
+    hide: ['human', 'numbers'], time: 'fixed',
+    answer: 'こたえ：真夜中に南の空に見えるのは、ふたご座。太陽と同じ方向の、いて座は見えない。',
+  },
+  // ---------- 季節の変化 ----------
+  {
+    id: '08-1', sheet: '08 季節の変化', mode: 'season',
+    title: '夏至の南中高度',
+    text: '夏至の日、東京（北緯35°）の太陽の南中高度は何度ですか。地軸の傾きは23.4°です。',
+    date: [6, 21], hour: 12, place: 'tokyo', facing: 'S', cam: 'all',
+    hide: ['human', 'numbers', 'inset'], time: 'fixed',
+    answer: 'こたえ：78.4°（90° − 35° ＋ 23.4°）。',
+  },
+  {
+    id: '08-2', sheet: '08 季節の変化', mode: 'season',
+    title: '東京とヤクーツク',
+    text: '冬至の日、東京（北緯35°）とヤクーツク（北緯62°）では、どちらが南中高度が低く、昼が短いですか。',
+    date: [12, 22], hour: 12, place: 'tokyo', facing: 'S', cam: 'all',
+    hide: ['human', 'numbers', 'inset', 'dayInfo'], time: 'fixed',
+    answer: 'こたえ：ヤクーツク（南中高度4.6°、昼は約4時間43分）。東京は31.6°、9時間39分。',
+  },
+  // ---------- 月 ----------
+  {
+    id: '09-1', sheet: '09 月の満ち欠け', mode: 'moon', set: { moonPhase: 180 },
+    title: '太陽と反対側の月',
+    text: '月が、地球から見て太陽と反対側にあります。どんな形に見えますか。また、真夜中にはどの方角に見えますか。',
+    date: [3, 21], hour: 0, place: 'tokyo', facing: 'S', cam: 'moon',
+    hide: ['human', 'numbers', 'inset'], time: 'fixed',
+    answer: 'こたえ：満月。真夜中に南の空に見える（夕方に東からのぼり、明け方に西にしずむ）。',
+  },
+  {
+    id: '09-2', sheet: '09 月の満ち欠け', mode: 'moon', set: { moonPhase: 90 },
+    title: '夕方に南に見える月',
+    text: '月がこの位置にあります。どんな形に見えますか。また、夕方にはどの方角に見えますか。',
+    date: [3, 21], hour: 18, place: 'tokyo', facing: 'S', cam: 'moon',
+    hide: ['human', 'numbers', 'inset'], time: 'fixed',
+    answer: 'こたえ：上弦の月（右半分が光る）。夕方に南の空に見える。',
+  },
+  {
+    id: '10-1', sheet: '10 日食と月食', mode: 'moon', set: { moonPhase: 0, moonNode: 0, eclipse: true },
+    title: '日食と月食のならび方',
+    text: '日食は、太陽・月・地球がどの順にならんだときに起こりますか。月食はどうですか。',
+    date: [3, 21], hour: 12, place: 'tokyo', facing: 'S', cam: 'earth',
+    hide: ['human', 'numbers', 'inset'], time: 'fixed',
+    answer: '日食：太陽 ― 月 ― 地球（新月のとき）。月食：太陽 ― 地球 ― 月（満月のとき）。「月食のならび」も押してみよう。',
+  },
+  // ---------- 金星 ----------
+  {
+    id: '11-1', sheet: '11 金星の見え方', mode: 'venus', set: { venusAngle: 316 },
+    title: '金星の形と見える時間',
+    text: '金星がこの位置にあります。地球からは、どんな形・大きさに見えますか。いつごろ、どの方角の空に見えますか。',
+    date: [3, 21], hour: 18.5, place: 'tokyo', facing: 'W', cam: 'allTop',
+    hide: ['human', 'numbers', 'inset'], time: 'fixed',
+    answer: 'こたえ：半月の形。夕方の西の空に見える（よいの明星）。地球に近づくほど、大きく細く見える。',
+  },
+  {
+    id: '11-2', sheet: '11 金星の見え方', mode: 'venus', set: { venusAngle: 44 },
+    title: '真夜中に見えないわけ',
+    text: '金星は、真夜中に見ることができません。なぜですか。金星の位置を動かして考えましょう。',
+    date: [3, 21], hour: 5.5, place: 'tokyo', facing: 'E', cam: 'allTop',
+    hide: ['numbers'], time: 'free',
+    answer: '金星は地球より内側を回っているので、太陽から約46°より大きくはなれない。だから、夕方の西の空か、明け方の東の空にしか見えない。',
   },
 ];
 

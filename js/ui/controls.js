@@ -1,8 +1,9 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES } from '../state.js?v=0.5.1';
-import { derive } from '../derive.js?v=0.5.1';
-import { TRACKS } from '../data/stars.js?v=0.5.1';
-import * as A from '../astro.js?v=0.5.1';
+import { state, setState, subscribe, PLACES } from '../state.js?v=0.6.3';
+import { derive } from '../derive.js?v=0.6.3';
+import { TRACKS } from '../data/stars.js?v=0.6.3';
+import * as A from '../astro.js?v=0.6.3';
+import { registry } from '../modes/kit.js?v=0.6.3';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
@@ -45,12 +46,27 @@ export function setupControls({ stage, god }) {
   });
   function syncPlay() {
     if (state.playing && !stop) {
+      let days = 0;
       stop = stage.animate((dt) => {
         if (!state.playing) {
           stop = null;
           return false;
         }
-        setState({ T: state.T + (dt * state.speed) / 1440 });
+        const m = state.mode;
+        if (m === 'annual' || m === 'season') {
+          // 日付を1日ずつ進める（時刻は同じまま）
+          days += (dt * state.speed) / 20;
+          if (days >= 1) {
+            setState({ T: state.T + Math.floor(days) });
+            days -= Math.floor(days);
+          }
+        } else if (m === 'moon') {
+          setState({ moonPhase: (state.moonPhase + dt * state.speed * 0.5) % 360 });
+        } else if (m === 'venus') {
+          setState({ venusAngle: (state.venusAngle + dt * state.speed * 0.3) % 360 });
+        } else {
+          setState({ T: state.T + (dt * state.speed) / 1440 });
+        }
       });
     }
   }
@@ -128,6 +144,16 @@ export function setupControls({ stage, god }) {
     };
     const altText = (b) => (b.alt < -0.05 ? '地平線の下' : deg(Math.max(0, b.alt)));
 
+    // モードごとの数値（年周・月・金星）
+    const api = registry[state.mode];
+    const custom = api && api.numbers ? api.numbers(state, d) : null;
+    if (custom) {
+      ['culm', 'alt', 'az', 'day'].forEach((id, i) => {
+        set('l-' + id, custom[i][0]);
+        set('n-' + id, q(custom[i][1]));
+      });
+      return;
+    }
     if (d.tracked) {
       // 星の通り道を出しているとき：その星の数値にする
       const c = A.culmination(d.lat, d.tracked.dec);
@@ -196,6 +222,7 @@ export function setupControls({ stage, god }) {
       .join('');
   }
 
+  const api0 = () => registry[state.mode];
   function render() {
     const d = derive();
     set('clock-date', d.clock.month + '月' + d.clock.date + '日');
@@ -217,6 +244,9 @@ export function setupControls({ stage, god }) {
     if (track.value !== tv) track.value = tv;
     // 昼に星を出しているときの一言
     $('day-star-note').hidden = !(state.showStars && d.dayK > 0.6 && !state.hidden.human);
+    // 右上の説明（季節・月・金星）
+    $('inset').hidden = !(api0() && api0().inset) || state.hidden.human;
+    $('human').classList.toggle('has-inset', !$('inset').hidden);
     // 問題で時刻が固定されている間は、時刻・日付・場所を動かせない
     if (lastLocked !== state.timeLocked) {
       lastLocked = state.timeLocked;

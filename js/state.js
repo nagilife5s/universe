@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.5.1';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.6.3';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -10,12 +10,16 @@ export const PLACES = {
 };
 
 // 問題で「予想したら確かめる」を押すまで、かくせるもの
-export const MODES = ['diurnal', 'scale'];
-export const HIDE_KEYS = ['human', 'numbers', 'labels', 'timeBands', 'clock', 'dirs', 'track', 'dayInfo'];
+export const MODES = ['diurnal', 'annual', 'season', 'moon', 'venus', 'scale'];
+export const HIDE_KEYS = ['human', 'numbers', 'labels', 'timeBands', 'clock', 'dirs', 'track', 'dayInfo', 'inset'];
 export const NOTHING_HIDDEN = Object.fromEntries(HIDE_KEYS.map((k) => [k, false]));
 
 export const state = {
-  mode: 'diurnal', // diurnal = 日周運動 ／ scale = 宇宙の広さ
+  mode: 'diurnal', // diurnal 日周運動 ／ annual 年周運動 ／ season 季節の変化 ／ moon 月 ／ venus 金星 ／ scale 宇宙の広さ
+  moonPhase: 90, // 月：太陽から東へはなれた角度（0 新月、90 上弦、180 満月、270 下弦）
+  moonNode: 90, // 月の通り道が黄道と交わる向き（日食・月食で使う）
+  eclipse: false, // 日食・月食の表示（月の通り道の傾きを見せる）
+  venusAngle: 316, // 金星：太陽から見た「金星 − 地球」の角度（0 内合、180 外合）
   z: 4.3, // 宇宙の広さ：log10（画面の中心から端までの距離 km）
   zPlaying: false, // 「宇宙の旅」の再生中
   T: makeT(12, 22, 12), // 通し時間（日）。その場所の地方時

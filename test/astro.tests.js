@@ -1,5 +1,5 @@
 // 天文計算のテスト。Node（test/run.mjs）とブラウザ（test/astro.html）の両方で使う
-import * as A from '../js/astro.js?v=0.5.1';
+import * as A from '../js/astro.js?v=0.6.3';
 
 export function runTests() {
   const results = [];
@@ -172,6 +172,56 @@ export function runTests() {
   truthy('14:40 から1時間送りで 15:00', A.stepHour(880, 1) === 900);
   truthy('14:40 から1時間もどしで 14:00', A.stepHour(880, -1) === 840);
   truthy('15:00 から1時間送りで 16:00', A.stepHour(900, 1) === 960 && A.stepHour(900, -1) === 840);
+
+  // --- 黄道と黄道十二星座 ---
+  {
+    const e = A.eclipticToEquatorial(90, 0);
+    near('黄経90°（夏至点）の赤緯', e.dec, E, 0.001);
+    near('黄経90°の赤経', e.ra, 90, 0.001);
+    near('黄道の北極の赤緯', A.eclipticToEquatorial(0, 90).dec, 90 - E, 0.001);
+    const lam = A.sunLongitude(A.makeT(10, 10));
+    const q = A.eclipticToEquatorial(lam, 0);
+    near('太陽は黄道上にある（赤緯）', q.dec, A.sunDec(lam), 1e-9);
+    near('太陽は黄道上にある（赤経）', A.norm180(q.ra - A.sunRA(lam)), 0, 1e-9);
+  }
+  const zname = (m, d) => A.ZODIAC[A.zodiacIndex(A.sunLongitude(A.makeT(m, d)))];
+  truthy('1月の太陽は、いて座の方向', zname(1, 15) === 'いて座', zname(1, 15));
+  truthy('月ごとの太陽の方向の星座（教科書の順）',
+    [[2, 'やぎ座'], [3, 'みずがめ座'], [4, 'うお座'], [5, 'おひつじ座'], [6, 'おうし座'], [7, 'ふたご座'], [8, 'かに座'],
+      [9, 'しし座'], [10, 'おとめ座'], [11, 'てんびん座'], [12, 'さそり座']].every(([m, n]) => zname(m, 15) === n));
+  truthy('1月の真夜中に南に見えるのは、ふたご座',
+    A.ZODIAC[A.zodiacIndex(A.sunLongitude(A.makeT(1, 15)) + 180)] === 'ふたご座');
+  near('真夜中、太陽と反対の黄道上の点は真南', A.eclipticAltAz(A.sunLongitude(A.makeT(1, 15, 0)) + 180, 0, A.makeT(1, 15, 0), 35).az, 180, 0.6);
+  // --- 月 ---
+  near('新月は光って見えない', A.moonLit(0), 0, 1e-9);
+  near('上弦の月は半分', A.moonLit(90), 0.5, 1e-9);
+  near('満月は全部', A.moonLit(180), 1, 1e-9);
+  truthy('月の形の名前', A.moonName(0) === '新月' && A.moonName(90) === '上弦の月' && A.moonName(180) === '満月' && A.moonName(270) === '下弦の月');
+  near('満月は真夜中に真南', A.eclipticAltAz(A.sunLongitude(A.makeT(3, 21, 0)) + 180, 0, A.makeT(3, 21, 0), 35).az, 180, 0.01);
+  truthy('上弦の月は夕方に南の空', (() => {
+    const T = A.makeT(3, 21, 18);
+    const p = A.eclipticAltAz(A.sunLongitude(T) + 90, 0, T, 35);
+    return p.alt > 40 && Math.abs(p.az - 180) < 25;
+  })());
+  truthy('月の通り道が傾いているので、ふつうの新月は日食にならない', A.eclipseKind(0, 90) === null && A.eclipseKind(180, 90) === null);
+  truthy('一直線にならぶ新月は日食、満月は月食', A.eclipseKind(0, 0) === 'solar' && A.eclipseKind(180, 0) === 'lunar' && A.eclipseKind(90, 0) === null);
+  // --- 金星 ---
+  {
+    const inf = A.venusView(0), sup = A.venusView(180);
+    near('内合の距離', inf.dist, 0.277, 0.001);
+    near('外合の距離', sup.dist, 1.723, 0.001);
+    near('内合では光る面が見えない', inf.lit, 0, 1e-9);
+    near('外合では丸く見える', sup.lit, 1, 1e-9);
+    near('見かけの大きさは最大で約6倍', inf.size, 6.22, 0.01);
+    let max = 0, at = 0;
+    for (let a = 0; a < 360; a += 0.1) { const v = A.venusView(a); if (v.elong > max) { max = v.elong; at = a; } }
+    near('最大離角は約46°', max, 46.3, 0.2);
+    near('東に最もはなれるのは内合の前', at, 360 - 43.7, 0.3);
+    near('最大離角のとき、半月の形', A.venusView(at).lit, 0.5, 0.01);
+    truthy('内合のあとは西にはなれる（明けの明星）', A.venusView(30).elong < 0 && A.venusView(330).elong > 0);
+    truthy('真夜中には見えない（太陽から47°より大きくはなれない）',
+      Array.from({ length: 360 }, (_, i) => Math.abs(A.venusView(i).elong)).every((e) => e < 47));
+  }
 
   truthy('方位の名前', A.azName(180) === '南' && A.azName(135) === '南東' && A.azName(359) === '北');
 

@@ -1,9 +1,9 @@
 // 星と星座。神目線では遠くの宇宙に、人目線では半球の上に描く
-import { makeLabel } from '../renderer.js?v=0.5.1';
-import { glowTexture } from './textures.js?v=0.5.1';
-import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.5.1';
-import { STAR_SPHERE_R } from '../constants.js?v=0.5.1';
-import * as A from '../astro.js?v=0.5.1';
+import { makeLabel } from '../renderer.js?v=0.6.3';
+import { glowTexture } from './textures.js?v=0.6.3';
+import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.6.3';
+import { STAR_SPHERE_R } from '../constants.js?v=0.6.3';
+import * as A from '../astro.js?v=0.6.3';
 
 const THREE = window.THREE;
 const ORION_NAMES = ['betelgeuse', 'rigel']; // オリオン座を追うときだけ名前を出す星
@@ -51,8 +51,10 @@ export function createSpaceStars(scene, radius = STAR_SPHERE_R) {
   scene.add(group);
   return {
     update(state) {
-      group.visible = state.showStars;
-      for (const l of labels) l.visible = state.showStars && !state.hidden.labels;
+      // 年周運動では黄道十二星座を出すので、ほかの星座は出さない
+      const on = state.showStars && state.mode !== 'annual';
+      group.visible = on;
+      for (const l of labels) l.visible = on && !state.hidden.labels;
     },
   };
 }

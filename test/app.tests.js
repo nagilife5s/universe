@@ -1,11 +1,11 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES } from '../js/state.js?v=0.5.1';
-import { PROBLEMS } from '../js/data/problems.js?v=0.5.1';
-import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.5.1';
-import { derive, getTracked } from '../js/derive.js?v=0.5.1';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.5.1';
-import * as A from '../js/astro.js?v=0.5.1';
-import * as C from '../js/data/cosmos.js?v=0.5.1';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.6.3';
+import { PROBLEMS } from '../js/data/problems.js?v=0.6.3';
+import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.6.3';
+import { derive, getTracked } from '../js/derive.js?v=0.6.3';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.6.3';
+import * as A from '../js/astro.js?v=0.6.3';
+import * as C from '../js/data/cosmos.js?v=0.6.3';
 
 export function runAppTests() {
   const results = [];
@@ -22,6 +22,8 @@ export function runAppTests() {
       && p.date[1] <= A.MONTH_LEN[p.date[0] - 1] && p.hour >= 0 && p.hour < 24);
     ok('問題 ' + p.id + '：通り道・答え・文がある',
       (!p.track || !!TRACKS[p.track]) && !!p.answer && !!p.text && ['fixed', 'free'].includes(p.time));
+    ok('問題 ' + p.id + '：モードと追加の状態が正しい',
+      (!p.mode || MODES.includes(p.mode)) && Object.keys(p.set || {}).every((k) => k in state));
   }
   for (const key in CONSTELLATIONS) {
     const c = CONSTELLATIONS[key];
@@ -97,6 +99,12 @@ export function runAppTests() {
     && parseHash('#mode=scale&z=99', 0).z === C.Z_MAX && !parseHash('#mode=xxx', 0).mode);
   setState({ mode: 'scale', z: 9.8 });
   ok('宇宙の広さの URL を作る', buildHash() === '#mode=scale&z=9.80', buildHash());
+  setState({ mode: 'moon', moonPhase: 180, eclipse: false, T: A.makeT(3, 21, 0), place: 'tokyo', facing: 'S', showStars: false, track: 'none' });
+  ok('月の URL を作る', buildHash().endsWith('&moon=180'), buildHash());
+  setState({ mode: 'venus', venusAngle: 316 });
+  ok('金星の URL を作る', buildHash().endsWith('&venus=316'), buildHash());
+  const pv = parseHash('#mode=venus&venus=44', 0);
+  ok('金星・月の URL を読む', pv.mode === 'venus' && pv.venusAngle === 44 && parseHash('#mode=moon&moon=400', 0).moonPhase === 40);
   setState({ mode: 'diurnal' });
 
   return results;

@@ -1,0 +1,172 @@
+// 年周運動モード：地球が公転すると、同じ時刻に見える星座が変わる。黄道十二星座
+import { labelKit, registry } from './kit.js?v=0.6.3';
+import { glowTexture } from '../objects/textures.js?v=0.6.3';
+import { ORBIT_R, DOME_R } from '../constants.js?v=0.6.3';
+import { state, setState } from '../state.js?v=0.6.3';
+import * as A from '../astro.js?v=0.6.3';
+
+const THREE = window.THREE;
+const ZODIAC_R = 96; // 神目線で、黄道十二星座の名前を置く半径
+const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
+
+export function createAnnualMode({ god, human }) {
+  const kit = labelKit();
+  const tex = glowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.35)', 64);
+  const star = (size, color = 0xdfe8ff) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    s.scale.set(size, size, 1);
+    s.renderOrder = 2;
+    return s;
+  };
+
+  // ---------- 神目線：軌道のまわりに黄道十二星座、軌道の上に月の印 ----------
+  const gGroup = new THREE.Group();
+  god.scene.add(gGroup);
+  const gZodiac = [];
+  for (let i = 0; i < 12; i++) {
+    const at = v3(A.eclipticToWorld(A.zodiacCenter(i), ZODIAC_R));
+    let seed = 100 + i * 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 5; k++) { // 星座らしく、小さな星をいくつか
+      const s = star(2.2 + rnd() * 2.2);
+      s.position.copy(at).add(new THREE.Vector3((rnd() - 0.5) * 16, (rnd() - 0.5) * 8, (rnd() - 0.5) * 16));
+      gGroup.add(s);
+    }
+    const l = kit.make(A.ZODIAC[i], 'tag star');
+    l.position.copy(at).setY(7);
+    god.scene.add(l);
+    gZodiac.push(l);
+  }
+  const gMonths = [];
+  for (let m = 1; m <= 12; m++) {
+    const l = kit.make(m + '月', 'tag mini');
+    l.position.copy(v3(A.earthPosition(A.makeT(m, 15), ORBIT_R + 5)));
+    god.scene.add(l);
+    gMonths.push(l);
+  }
+  // 地球から見た「太陽の方向」と「真夜中の方向」
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
+  const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xffe59a, transparent: true, opacity: 0.8 }));
+  lines.frustumCulled = false;
+  gGroup.add(lines);
+  const sunSide = kit.make('太陽と同じ方向（昼の空で見えない）', 'tag mini sun');
+  const nightSide = kit.make('真夜中に南の空', 'tag mini star mark');
+  god.scene.add(sunSide, nightSide);
+
+  // ---------- 人目線：半球の上に黄道と黄道十二星座 ----------
+  const hGroup = new THREE.Group();
+  human.scene.add(hGroup);
+  const hZodiac = [];
+  for (let i = 0; i < 12; i++) {
+    const s = star(5);
+    hGroup.add(s);
+    const l = kit.make(A.ZODIAC[i], 'tag mini star');
+    human.scene.add(l);
+    hZodiac.push({ s, l });
+  }
+  const N = 120;
+  const eclGeo = new THREE.BufferGeometry();
+  eclGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3));
+  const ecl = new THREE.LineSegments(eclGeo, new THREE.LineBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.75, depthWrite: false }));
+  ecl.frustumCulled = false;
+  ecl.renderOrder = 1;
+  hGroup.add(ecl);
+  const eclLabel = kit.make('黄道（太陽の通り道）', 'tag mini sun');
+  human.scene.add(eclLabel);
+
+  function update(st, d, active) {
+    gGroup.visible = hGroup.visible = active;
+    if (!active) return kit.hideAll();
+    const labelsOn = !st.hidden.labels;
+    const sunIdx = A.zodiacIndex(d.lambda);
+    const nightIdx = A.zodiacIndex(d.lambda + 180);
+
+    // 神目線
+    gZodiac.forEach((l, i) => {
+      l.visible = labelsOn;
+      l.element.classList.toggle('sun', i === sunIdx);
+      l.element.classList.toggle('mark', i === nightIdx);
+    });
+    for (const l of gMonths) l.visible = labelsOn;
+    const E = v3(A.earthPosition(d.T, ORBIT_R));
+    const toSun = v3(A.eclipticToWorld(d.lambda, 1));
+    const sunEnd = E.clone().addScaledVector(toSun, ORBIT_R + ZODIAC_R - 8);
+    const nightEnd = E.clone().addScaledVector(toSun, -(ZODIAC_R - ORBIT_R - 8));
+    const pos = lineGeo.attributes.position;
+    pos.setXYZ(0, E.x, E.y, E.z); pos.setXYZ(1, sunEnd.x, sunEnd.y, sunEnd.z);
+    pos.setXYZ(2, E.x, E.y, E.z); pos.setXYZ(3, nightEnd.x, nightEnd.y, nightEnd.z);
+    pos.needsUpdate = true;
+    sunSide.position.copy(sunEnd).setY(-6);
+    nightSide.position.copy(nightEnd).setY(-6);
+    sunSide.visible = nightSide.visible = labelsOn && !st.hidden.human; // 予想の間は、答えになるので消す
+
+    // 人目線：星座の位置（黄道の上）
+    const night = 1 - d.dayK;
+    hZodiac.forEach((z, i) => {
+      const p = A.eclipticAltAz(A.zodiacCenter(i), 0, d.T, d.lat);
+      const up = p.alt > 2;
+      z.s.visible = up;
+      z.l.visible = up && labelsOn;
+      if (!up) return;
+      z.s.position.copy(human.domePoint(p.az, p.alt, DOME_R * 0.995));
+      z.s.material.opacity = Math.max(0.25, night);
+      z.l.position.copy(human.domePoint(p.az, p.alt, DOME_R + 3));
+      z.l.element.classList.toggle('dim', night < 0.4); // 昼は見えない
+      z.l.element.textContent = A.ZODIAC[i] + (i === sunIdx ? '（太陽の方向）' : '');
+    });
+    // 黄道の線（地平線より上だけ）
+    const arr = eclGeo.attributes.position.array;
+    let n = 0, best = null;
+    let prev = A.eclipticAltAz(0, 0, d.T, d.lat);
+    for (let i = 1; i <= N; i++) {
+      const cur = A.eclipticAltAz((i / N) * 360, 0, d.T, d.lat);
+      if (prev.alt > 0 && cur.alt > 0) {
+        const a = human.domePoint(prev.az, prev.alt), b = human.domePoint(cur.az, cur.alt);
+        arr.set([a.x, a.y, a.z, b.x, b.y, b.z], n * 6);
+        n++;
+        if (!best || cur.alt > best.alt) best = cur;
+      }
+      prev = cur;
+    }
+    eclGeo.setDrawRange(0, n * 2);
+    eclGeo.attributes.position.needsUpdate = true;
+    eclLabel.visible = labelsOn && !!best;
+    if (best) eclLabel.position.copy(human.domePoint(best.az + 14, best.alt, DOME_R + 6));
+  }
+
+  // 数値パネル（星を追っているときは、ふつうの星の数値を使う）
+  function numbers(st, d) {
+    if (d.tracked) return null;
+    const sunIdx = A.zodiacIndex(d.lambda);
+    let south = '–', bestDiff = 40;
+    for (let i = 0; i < 12; i++) {
+      const p = A.eclipticAltAz(A.zodiacCenter(i), 0, d.T, d.lat);
+      const diff = Math.abs(A.norm180(p.az - 180));
+      if (p.alt > 5 && diff < bestDiff) { bestDiff = diff; south = A.ZODIAC[i]; }
+    }
+    const night = d.sun.alt < -6;
+    return [
+      ['太陽の方向の星座', A.ZODIAC[sunIdx]],
+      ['真夜中に南の星座', A.ZODIAC[A.zodiacIndex(d.lambda + 180)]],
+      ['いま南の空の星座', night ? south : south + '（昼）'],
+      ['同じ時刻の星の動き', '1か月で30°西へ'],
+    ];
+  }
+  registry.annual = { numbers };
+
+  // ---------- 操作：同じ時刻のまま1か月ずつ、時刻のボタン ----------
+  const shiftMonth = (dir) => {
+    const t = A.splitT(A.roundToMinute(state.T));
+    let month = t.month + dir;
+    if (month < 1) month = 12;
+    if (month > 12) month = 1;
+    setState({ T: A.monthDayToDay(month, Math.min(t.date, A.MONTH_LEN[month - 1])) + t.minutes / 1440, playing: false });
+  };
+  document.getElementById('btn-month-back').addEventListener('click', () => shiftMonth(-1));
+  document.getElementById('btn-month-fwd').addEventListener('click', () => shiftMonth(1));
+  for (const b of document.querySelectorAll('[data-hour]')) {
+    b.addEventListener('click', () => setState({ T: Math.floor(state.T) + Number(b.dataset.hour) / 24, playing: false }));
+  }
+
+  return { update };
+}
