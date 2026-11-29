@@ -1,18 +1,20 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.8.8';
-import { PROBLEMS } from '../js/data/problems.js?v=0.8.8';
-import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.8.8';
-import { derive, getTracked } from '../js/derive.js?v=0.8.8';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.8.8';
-import * as A from '../js/astro.js?v=0.8.8';
-import * as C from '../js/data/cosmos.js?v=0.8.8';
-import { insetPlan } from '../js/ui/inset.js?v=0.8.8';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.8.8';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.8.8';
-import { stepTarget, stepLabel } from '../js/ui/problem.js?v=0.8.8';
-import { MODE_CAM, NOTHING_HIDDEN } from '../js/state.js?v=0.8.8';
-import * as L from '../js/views/look.js?v=0.8.8';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.8.8';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.9.4';
+import { PROBLEMS } from '../js/data/problems.js?v=0.9.4';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars } from '../js/data/stars.js?v=0.9.4';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.9.4';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.9.4';
+import { derive, getTracked } from '../js/derive.js?v=0.9.4';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.9.4';
+import * as A from '../js/astro.js?v=0.9.4';
+import * as C from '../js/data/cosmos.js?v=0.9.4';
+import { insetPlan } from '../js/ui/inset.js?v=0.9.4';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.9.4';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.9.4';
+import { stepTarget, stepLabel } from '../js/ui/problem.js?v=0.9.4';
+import { MODE_CAM, NOTHING_HIDDEN } from '../js/state.js?v=0.9.4';
+import * as L from '../js/views/look.js?v=0.9.4';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.9.4';
 
 export function runAppTests() {
   const results = [];
@@ -236,6 +238,79 @@ export function runAppTests() {
     ok('再生前：金星は金星の位置だけもどる（時刻はそのまま）', state.venusAngle === 316 && Math.abs(state.T - A.makeT(3, 21, 5)) < 1e-9);
     ok('再生前：宇宙の広さは対象外（「地球にもどる」がある）', takeSnapshot({ mode: 'scale' }) === null && canRestore(null, state) === false);
     setState({ mode: 'diurnal', T: A.makeT(3, 21, 12) });
+  }
+
+  // --- 星と星座のデータ ---
+  {
+    const zod = [];
+    for (const key in CONSTELLATIONS) {
+      const c = CONSTELLATIONS[key];
+      if (c.zodiac !== undefined) zod[c.zodiac] = c.name;
+      const long = c.thin ? [] : c.lines.filter(([a, b]) => STARS[a] && STARS[b] && starAngle(a, b) > 18);
+      ok('星座 ' + c.name + '：線が長すぎない（星の位置のまちがいがない）', long.length === 0, JSON.stringify(long));
+      ok('星座 ' + c.name + '：名前を出す順（rank）がある', [1, 2, 3].includes(c.rank));
+    }
+    ok('黄道十二星座が12個そろい、名前と順番が計算（ZODIAC）と同じ', zod.length === 12 && A.ZODIAC.every((n, i) => zod[i] === n), zod.join(','));
+    ok('星の位置は、赤経 0〜24時・赤緯 −90〜90°', Object.values(STARS).every((st) => st.ra >= 0 && st.ra < 24 && Math.abs(st.dec) <= 90 && typeof st.mag === 'number' && typeof st.color === 'number'));
+    ok('星座は30個以上、星は200個以上', Object.keys(CONSTELLATIONS).length >= 30 && Object.keys(STARS).length >= 200);
+    const sc = constellationCenter(CONSTELLATIONS.scorpius);
+    ok('さそり座のまん中は、赤経17時・赤緯−34°のあたり', Math.abs(sc.ra / 15 - 16.9) < 0.4 && Math.abs(sc.dec + 34) < 4 && sc.radius < 25, JSON.stringify(sc));
+    ok('黄道十二星座は、黄道の近くにある（黄緯 ±20°以内）', Object.values(CONSTELLATIONS).filter((c) => c.zodiac !== undefined).every((c) => {
+      const m = constellationCenter(c);
+      const e = A.eclipticToEquatorial(0, 90); // 黄道の北極
+      const pole = [Math.cos(e.dec * Math.PI / 180) * Math.cos(e.ra * Math.PI / 180), Math.cos(e.dec * Math.PI / 180) * Math.sin(e.ra * Math.PI / 180), Math.sin(e.dec * Math.PI / 180)];
+      const lat = 90 - Math.acos(m.vec[0] * pole[0] + m.vec[1] * pole[1] + m.vec[2] * pole[2]) * 180 / Math.PI;
+      return Math.abs(lat) < 20;
+    }));
+    ok('黄道十二星座の本当の位置は、教科書の図の位置（月ごとに等間隔）から 25°以内', Object.values(CONSTELLATIONS).filter((c) => c.zodiac !== undefined).every((c) => {
+      const m = constellationCenter(c);
+      const e = A.eclipticToEquatorial(A.zodiacCenter(c.zodiac), 0);
+      const p = A.altAz(m.ra, m.dec, e.ra, e.dec); // 図の位置を天頂にしたときの高度
+      return 90 - p.alt < 25;
+    }));
+    ok('星座の星に重なりがない', starsOf(CONSTELLATIONS.orion).length === 8);
+    const f1 = faintStars(), f2 = faintStars();
+    ok('名もない星は 1000個以上で、何度作っても同じ', f1.length >= 1000 && f1.length <= 1600 && f1.every((st, i) => st.v[0] === f2[i].v[0] && st.b === f2[i].b));
+    ok('名もない星は、球の上にある', f1.every((st) => Math.abs(Math.hypot(...st.v) - 1) < 1e-6 && st.b > 0 && st.b <= 1));
+    ok('天の川の光は、いて座の側に多い', (() => {
+      const g = f1.filter((st) => st.glow);
+      const sgr = constellationCenter(CONSTELLATIONS.sagittarius).vec;
+      const near = g.filter((st) => st.v[0] * sgr[0] + st.v[1] * sgr[1] + st.v[2] * sgr[2] > 0).length;
+      return g.length > 50 && near > g.length * 0.55;
+    })());
+    ok('星と星座は、はじめから出ている', NOTHING_HIDDEN.labels === false && (() => { setState({ showStars: true }); return state.showStars; })());
+  }
+
+  // --- 札の重なり ---
+  {
+    const a = { x: 100, y: 100, w: 80, h: 24 };
+    ok('札：重なる・重ならない', boxesOverlap(a, { x: 150, y: 110, w: 80, h: 24 }) && !boxesOverlap(a, { x: 300, y: 100, w: 80, h: 24 }) && !boxesOverlap(a, { x: 100, y: 160, w: 80, h: 24 }));
+    const keep = pickLabels([a, { x: 120, y: 105, w: 80, h: 24 }, { x: 400, y: 100, w: 80, h: 24 }, null, { x: 110, y: 100, w: 60, h: 24, fixed: true }]);
+    ok('札：優先の高い方を残し、重なる方を消す（画面の外と、必ず出す札はそのまま）', keep.join() === 'true,false,true,true,true', keep.join());
+    ok('札：太陽などの札の場所には出さない', pickLabels([a], [{ x: 110, y: 100, w: 40, h: 40 }])[0] === false);
+    ok('札：字が多いほど横に長い', labelSize(6).w > labelSize(3).w && labelSize(3, 1.5).h > labelSize(3).h);
+  }
+
+  // --- 日付を変えたとき、地球が公転して動く ---
+  {
+    const T = (m, d, h = 12) => A.makeT(m, d, h);
+    const p1 = datePlan(T(12, 22), T(3, 21), 1);
+    ok('日付：冬至 → 春分は、公転の向きに89日進む', p1.days === 89 && p1.seconds >= 1 && p1.seconds <= 2, JSON.stringify(p1));
+    const p2 = datePlan(T(6, 21), T(3, 21), 1);
+    ok('日付：夏至 → 春分も、もどらずに進む（273日）。2秒まで', p2.days === 273 && p2.seconds <= 2, JSON.stringify(p2));
+    const p3 = datePlan(T(1, 15), A.addMonths(T(1, 15), -1), -1);
+    ok('日付：1か月もどすは、逆向き（1月 → 12月は −31日）', p3.days === -31 && p3.seconds >= 0.9 && p3.seconds < 1.2, JSON.stringify(p3));
+    ok('日付：同じ日なら動かない', datePlan(T(3, 21, 9), T(3, 21, 9), 1).days === 0 && datePlan(T(3, 21), T(3, 21), -1).seconds === 0);
+    ok('日付：動いている間、時刻は変わらない（1日ずつ進む）', [0, 0.2, 0.5, 0.8, 1].every((t) => {
+      const v = dateAt(T(12, 22, 9), 89, t);
+      return Math.abs((v - Math.floor(v)) - 9 / 24) < 1e-9;
+    }) && dateAt(T(12, 22, 9), 89, 0) === T(12, 22, 9) && dateAt(T(12, 22, 9), 89, 1) === T(12, 22, 9) + 89);
+    ok('日付：だんだん進む（もどらない）', [0.1, 0.3, 0.6, 0.9].every((t) => dateAt(0.5, 89, t) <= dateAt(0.5, 89, t + 0.1)));
+    setState({ mode: 'diurnal', problem: null, timeLocked: true });
+    const before = state.T;
+    setState({ T: before + 30 });
+    ok('日付：問題で時刻が固定されている間は、日付も変えられない', state.T === before);
+    setState({ timeLocked: false });
   }
 
   return results;

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.8.8">
+<link rel="stylesheet" href="css/app.css?v=0.9.4">
 </head>
 <body>
 <header id="header">
@@ -108,13 +108,15 @@
 <footer id="bar">
   <div class="row">
     <div class="group" id="dates">
-      <span class="hint">日付</span>
+      <span class="hint cal">日付</span>
       <button class="chip" data-date="3-21">春分</button>
       <button class="chip" data-date="6-21">夏至</button>
       <button class="chip" data-date="9-23">秋分</button>
       <button class="chip" data-date="12-22">冬至</button>
-      <button class="chip icon" data-shift="-1" title="1か月前" aria-label="1か月前">◀</button>
-      <button class="chip icon" data-shift="1" title="1か月後" aria-label="1か月後">▶</button>
+      <div id="date-wrap">
+        <input id="date" type="range" min="0" max="364" step="1" aria-label="日付（1月〜12月）">
+        <div id="date-ticks"></div>
+      </div>
     </div>
     <div class="group" id="place-wrap">
       <span class="hint">観測地</span>
@@ -190,6 +192,7 @@
       <button class="chip" id="btn-undo" title="再生を始める前の状態にもどす" hidden>↺ 再生前にもどす</button>
       <div id="first-hint">まずは「▶ 再生」を押してみよう</div>
     </div>
+    <span class="hint clk">時刻</span>
     <div id="time-wrap">
       <input id="time" type="range" min="0" max="1435" step="5" aria-label="時刻">
       <div id="ticks"></div>
@@ -204,7 +207,7 @@
   </div>
   <div class="foot">
     <span>※ 授業用に、太陽は正午に南中するとしています　<span id="mode-note"></span></span>
-    <span id="version">v0.8.8</span>
+    <span id="version">v0.9.4</span>
   </div>
 </footer>
 
@@ -213,9 +216,9 @@
   <p id="fatal-detail"></p>
 </div>
 
-<script src="vendor/three.min.js?v=0.8.8"></script>
-<script src="vendor/OrbitControls.js?v=0.8.8"></script>
-<script src="vendor/CSS2DRenderer.js?v=0.8.8"></script>
-<script type="module" src="js/main.js?v=0.8.8"></script>
+<script src="vendor/three.min.js?v=0.9.4"></script>
+<script src="vendor/OrbitControls.js?v=0.9.4"></script>
+<script src="vendor/CSS2DRenderer.js?v=0.9.4"></script>
+<script type="module" src="js/main.js?v=0.9.4"></script>
 </body>
 </html>

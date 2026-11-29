@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.8.8';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.9.4';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -30,7 +30,7 @@ export const state = {
   humanView: 'sky', // 人目線の見方：sky 空を見上げる（あなたの目で見た空）／ dome 透明半球で見る（半球を外から見る）
   playing: false,
   speed: 60, // 1秒あたりに進む分
-  showStars: false,
+  showStars: true, // 星と星座を出す（夜は見え、昼はごくうすい）
   track: 'none', // 星の通り道：none / orion / cassiopeia / dipper / polaris / crux / marker
   marker: null, // 注目する星 {ra（度）, dec, name}
   ghost: null, // 問題を開いたときの星の位置 {az, alt, H}（確かめた後に、うすい印で残す）

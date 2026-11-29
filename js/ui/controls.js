@@ -1,10 +1,11 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES } from '../state.js?v=0.8.8';
-import { derive } from '../derive.js?v=0.8.8';
-import { TRACKS } from '../data/stars.js?v=0.8.8';
-import * as A from '../astro.js?v=0.8.8';
-import { registry } from '../modes/kit.js?v=0.8.8';
-import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.8.8';
+import { state, setState, subscribe, PLACES } from '../state.js?v=0.9.4';
+import { derive } from '../derive.js?v=0.9.4';
+import { TRACKS } from '../data/stars.js?v=0.9.4';
+import * as A from '../astro.js?v=0.9.4';
+import { registry } from '../modes/kit.js?v=0.9.4';
+import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.9.4';
+import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.9.4';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
@@ -22,7 +23,9 @@ export function setupControls({ stage, god, human }) {
   const faceButtons = all('[data-face]');
   const dateButtons = all('[data-date]');
   const camButtons = all('[data-cam]');
-  const lockable = [time, $('btn-back'), $('btn-fwd'), $('btn-play'), place, ...dateButtons, ...all('[data-shift]')];
+  const date = $('date');
+  const lockable = [time, date, $('btn-back'), $('btn-fwd'), $('btn-play'), place, ...dateButtons, ...all('[data-shift]')];
+  setupDateMove(stage, god);
   const touched = () => document.body.classList.add('touched'); // はじめの一言を消す
   // どこかをさわったら消す（一言は日付のボタンの上に出るので、いつまでも残さない）
   document.addEventListener('pointerdown', touched, { once: true });
@@ -96,14 +99,29 @@ export function setupControls({ stage, god, human }) {
   for (const b of dateButtons) {
     b.addEventListener('click', () => {
       const [m, d] = b.dataset.date.split('-').map(Number);
-      setState({ T: A.monthDayToDay(m, d) + minutes() / 1440 });
+      // 地球が公転の向きに動いて、その日の位置へ行く（時刻はそのまま）
+      moveDateTo(A.monthDayToDay(m, d) + minutes() / 1440, 1);
     });
   }
   for (const b of all('[data-shift]')) {
     b.addEventListener('click', () => {
-      setState({ T: A.addMonths(state.T, Number(b.dataset.shift)) });
+      const n = Number(b.dataset.shift);
+      moveDateTo(A.addMonths(dateGoal(), n), n);
     });
   }
+  // 日付のスライダー：動かしている間、日付が連続して変わる（時刻はそのまま）
+  date.addEventListener('input', () => {
+    touched();
+    cancelDateMove();
+    holdWide(); // 神目線が地球に寄っていたら、軌道が見える所まで引く
+    setState({ T: Number(date.value) + minutes() / 1440, playing: false });
+    releaseWide(1400); // 手を止めてしばらくしたら、もとの見方へ
+  });
+  // 月の目盛り（月のはじめの日）
+  $('date-ticks').innerHTML = A.MONTH_LEN.map((len, i) => {
+    const x = ((A.monthDayToDay(i + 1, 1) + len / 2) / A.YEAR_DAYS) * 100;
+    return '<span style="left:' + x.toFixed(2) + '%">' + (i + 1) + '<small>月</small></span>';
+  }).join('');
   for (const [key, p] of Object.entries(PLACES)) place.add(new Option(p.label, key));
   place.addEventListener('change', () => {
     // 南半球では太陽は北の空を通るので、北を向く
@@ -251,6 +269,8 @@ export function setupControls({ stage, god, human }) {
     set('clock-date', d.clock.month + '月' + d.clock.date + '日');
     set('clock-time', hm(d.clock.hours));
     if (document.activeElement !== time || state.playing) time.value = Math.round(d.clock.minutes / 5) * 5;
+    const dayNow = String(A.monthDayToDay(d.clock.month, d.clock.date));
+    if (date.value !== dayNow) date.value = dayNow;
     renderNumbers(d);
     renderTrack(d);
 

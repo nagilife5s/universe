@@ -1,10 +1,10 @@
 // 問題モード：問題を選ぶ → 状況をセット → 予想 → 「予想したら確かめる」で表示
-import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.8.8';
-import { PROBLEMS, findProblem } from '../data/problems.js?v=0.8.8';
-import { getTracked } from '../derive.js?v=0.8.8';
-import * as A from '../astro.js?v=0.8.8';
+import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.9.4';
+import { PROBLEMS, findProblem } from '../data/problems.js?v=0.9.4';
+import { getTracked } from '../derive.js?v=0.9.4';
+import * as A from '../astro.js?v=0.9.4';
 
-import { setText } from '../renderer-text.js?v=0.8.8';
+import { setText } from '../renderer-text.js?v=0.9.4';
 
 const $ = (id) => document.getElementById(id);
 
@@ -57,7 +57,7 @@ export function closeProblem() {
   stopStepping();
   setState({
     problem: null, revealed: false, timeLocked: false, hidden: { ...NOTHING_HIDDEN },
-    marker: null, ghost: null, track: state.track === 'marker' ? 'none' : state.track,
+    marker: null, ghost: null, track: state.track === 'marker' ? 'none' : state.track, showStars: true,
   });
 }
 

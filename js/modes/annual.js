@@ -1,10 +1,12 @@
 // 年周運動モード：地球が公転すると、同じ時刻に見える星座が変わる。黄道十二星座
-import { labelKit, registry, setText } from './kit.js?v=0.8.8';
-import { annualNumbers } from './annual-numbers.js?v=0.8.8';
-import { glowTexture } from '../objects/textures.js?v=0.8.8';
-import { ORBIT_R, DOME_R, YOU_COLOR } from '../constants.js?v=0.8.8';
-import { state, setState } from '../state.js?v=0.8.8';
-import * as A from '../astro.js?v=0.8.8';
+import { labelKit, registry } from './kit.js?v=0.9.4';
+import { annualNumbers } from './annual-numbers.js?v=0.9.4';
+import { createFigure } from '../objects/sky.js?v=0.9.4';
+import { CONSTELLATIONS } from '../data/stars.js?v=0.9.4';
+import { ORBIT_R, YOU_COLOR } from '../constants.js?v=0.9.4';
+import { state, setState } from '../state.js?v=0.9.4';
+import { moveDateTo, dateGoal } from '../ui/datemove.js?v=0.9.4';
+import * as A from '../astro.js?v=0.9.4';
 
 const THREE = window.THREE;
 const ZODIAC_R = 96; // 神目線で、黄道十二星座の名前を置く半径
@@ -14,31 +16,31 @@ const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
 export function createAnnualMode({ god, human }) {
   const kit = labelKit();
-  const tex = glowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.35)', 64);
-  const star = (size, color = 0xdfe8ff) => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    s.scale.set(size, size, 1);
-    s.renderOrder = 2;
-    return s;
-  };
+  // 黄道十二星座の番号 → 星座のデータの key
+  const zodiacKey = [];
+  for (const key in CONSTELLATIONS) if (CONSTELLATIONS[key].zodiac !== undefined) zodiacKey[CONSTELLATIONS[key].zodiac] = key;
 
   // ---------- 神目線：軌道のまわりに黄道十二星座、軌道の内側に月の印 ----------
   const gGroup = new THREE.Group();
   god.scene.add(gGroup);
   const gZodiac = [];
+  const gFigures = [];
   for (let i = 0; i < 12; i++) {
     const at = v3(A.eclipticToWorld(A.zodiacCenter(i), ZODIAC_R));
-    let seed = 100 + i * 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let k = 0; k < 5; k++) { // 星座らしく、小さな星をいくつか
-      const s = star(2.2 + rnd() * 2.2);
-      s.position.copy(at).add(new THREE.Vector3((rnd() - 0.5) * 16, (rnd() - 0.5) * 8, (rnd() - 0.5) * 16));
-      gGroup.add(s);
-    }
+    // 星座の形（線と星）。いつも画面の正面を向く。場所は教科書の図と同じく、月ごとに等間隔
+    const f = createFigure(zodiacKey[i], 30);
+    f.position.copy(at);
+    gGroup.add(f);
+    gFigures.push(f);
     const l = kit.make(A.ZODIAC[i], 'tag star', god.scene);
-    l.position.copy(at).setY(7);
+    l.position.copy(at).setY(13);
     gZodiac.push(l);
   }
+  const prevBefore = god.view.beforeRender;
+  god.view.beforeRender = () => {
+    if (prevBefore) prevBefore();
+    if (gGroup.visible) for (const f of gFigures) f.quaternion.copy(god.camera.quaternion);
+  };
   const gMonths = [];
   for (let m = 1; m <= 12; m++) {
     const l = kit.make(m + '月', 'tag mini', god.scene);
@@ -61,13 +63,6 @@ export function createAnnualMode({ god, human }) {
   // ---------- 人目線：半球の上に黄道と黄道十二星座 ----------
   const hGroup = new THREE.Group();
   human.scene.add(hGroup);
-  const hZodiac = [];
-  for (let i = 0; i < 12; i++) {
-    const s = star(5);
-    hGroup.add(s);
-    const l = kit.make(A.ZODIAC[i], 'tag mini star', human.scene);
-    hZodiac.push({ s, l });
-  }
   const N = 120;
   const eclGeo = new THREE.BufferGeometry();
   eclGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3));
@@ -118,25 +113,7 @@ export function createAnnualMode({ god, human }) {
       pos.needsUpdate = true;
     }
 
-    // 人目線：星座の位置（黄道の上）
-    const night = 1 - d.dayK;
-    const tags = [];
-    if (d.tracked && d.body.alt > 0) tags.push(human.domePoint(d.body.az, d.body.alt));
-    if (st.ghost && st.revealed && st.ghost.alt > 0) tags.push(human.domePoint(st.ghost.az, st.ghost.alt));
-    hZodiac.forEach((z, i) => {
-      const p = A.eclipticAltAz(A.zodiacCenter(i), 0, d.T, d.lat);
-      const up = p.alt > 2;
-      z.s.visible = up;
-      z.s.position.copy(human.domePoint(p.az, Math.max(0, p.alt), DOME_R * 0.995));
-      // 問題の星の札（南中していた星・はじめの位置）の近くでは、名前を出さない
-      z.l.visible = up && labelsOn && !tags.some((t) => t.angleTo(z.s.position) < 0.33);
-      if (!up) return;
-      z.s.material.opacity = Math.max(0.25, night);
-      z.s.scale.setScalar(5 * human.markScale());
-      z.l.position.copy(human.labelPoint(p.az, p.alt, 3));
-      z.l.element.classList.toggle('dim', night < 0.4); // 昼は見えない
-      setText(z.l, A.ZODIAC[i] + (i === sunIdx ? '（太陽の方向）' : ''));
-    });
+    // 人目線：黄道十二星座の形と名前は、星のなかま（objects/sky.js）が、本当の位置にかく
     // 黄道の線（地平線より上だけ）
     const arr = eclGeo.attributes.position.array;
     let n = 0, best = null;
@@ -172,7 +149,7 @@ export function createAnnualMode({ god, human }) {
   registry.annual = { numbers, legend };
 
   // ---------- 操作：同じ時刻のまま1か月ずつ、時刻のボタン ----------
-  const shiftMonth = (dir) => setState({ T: A.addMonths(state.T, dir), playing: false });
+  const shiftMonth = (dir) => moveDateTo(A.addMonths(dateGoal(), dir), dir); // 地球が軌道の上を動いて行く
   document.getElementById('btn-month-back').addEventListener('click', () => shiftMonth(-1));
   document.getElementById('btn-month-fwd').addEventListener('click', () => shiftMonth(1));
   const hourButtons = [...document.querySelectorAll('[data-hour]')];

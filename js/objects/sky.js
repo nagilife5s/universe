@@ -1,15 +1,22 @@
 // 星と星座。神目線では遠くの宇宙に、人目線では半球の上に描く
-import { makeLabel } from '../renderer.js?v=0.8.8';
-import { glowTexture } from './textures.js?v=0.8.8';
-import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.8.8';
-import { STAR_SPHERE_R } from '../constants.js?v=0.8.8';
-import * as A from '../astro.js?v=0.8.8';
+//
+// 星はぜんぶ「赤道座標のままの球」に置き、その球ごと回す（星を1つずつ計算しないので軽い）。
+// 星は1つの Points、星座の線は1つの Mesh にまとめてある
+import { makeLabel, setText } from '../renderer.js?v=0.9.4';
+import { glowTexture } from './textures.js?v=0.9.4';
+import { STARS, CONSTELLATIONS, eqVec, starsOf, constellationCenter, faintStars } from '../data/stars.js?v=0.9.4';
+import { STAR_SPHERE_R } from '../constants.js?v=0.9.4';
+import { declutter } from './declutter.js?v=0.9.4';
+import * as A from '../astro.js?v=0.9.4';
 
 const THREE = window.THREE;
-const ORION_NAMES = ['betelgeuse', 'rigel']; // オリオン座を追うときだけ名前を出す星
+const ORION_NAMES = ['betelgeuse', 'rigel']; // オリオン座を追うときは、昼でも名前を出す星
 let starTex = null;
 const tex = () => starTex || (starTex = glowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.35)', 64));
-const sizeOf = (mag) => Math.max(0.55, 1.55 - 0.3 * mag);
+/** 明るさ → 点の大きさ（px）。明るい星ほど大きい */
+const pxOf = (mag) => Math.max(4.2, Math.min(19, 13.5 - 2.7 * mag));
+const eq = (raDeg, dec, r) => new THREE.Vector3(...eqVec(raDeg, dec)).multiplyScalar(r);
+const starAt = (key, r) => eq(STARS[key].ra * 15, STARS[key].dec, r);
 
 function starSprite(color, scale) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -20,34 +27,167 @@ function starSprite(color, scale) {
   return sp;
 }
 
+// ---------- 星（Points 1つ） ----------
+const STAR_VERT = `
+attribute vec3 aColor; attribute float aSize; attribute float aKind; attribute float aVis;
+uniform float uScale; uniform float uOp; uniform float uNight; uniform float uClip;
+varying vec3 vColor; varying float vA; varying float vSoft;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  // aKind：0 = 名前のある明るい星、1 = 名もない暗い星、2 = 天の川のぼんやりした光
+  float a = aKind < 0.5 ? uOp * aVis : uNight * uNight * aVis * (aKind > 1.5 ? 0.05 : 1.0);
+  if (uClip > 0.5 && w.y < 0.0) a = 0.0; // 地平線の下
+  vColor = aColor; vA = a; vSoft = aKind > 1.5 ? 1.0 : 0.0;
+  gl_Position = a > 0.003 ? projectionMatrix * viewMatrix * w : vec4(2.0, 2.0, 2.0, 1.0);
+  gl_PointSize = aSize * uScale;
+}`;
+const STAR_FRAG = `
+varying vec3 vColor; varying float vA; varying float vSoft;
+void main() {
+  float d = length(gl_PointCoord - 0.5) * 2.0;
+  if (d > 1.0) discard;
+  float core = smoothstep(0.55, 0.0, d);
+  float halo = (1.0 - d) * (1.0 - d);
+  float k = mix(core + 0.55 * halo, halo, vSoft); // まん中が明るく、まわりがにじむ
+  gl_FragColor = vec4(vColor, k * vA);
+}`;
+
+/** @param faint 名もない暗い星と天の川も入れるか  @param clip 地平線の下（y < 0）を消すか */
+function makeCloud(R, faint, clip) {
+  const keys = Object.keys(STARS);
+  const extra = faint ? faintStars() : [];
+  const n = keys.length + extra.length;
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), kind = new Float32Array(n), vis = new Float32Array(n);
+  const c = new THREE.Color();
+  const index = {};
+  keys.forEach((key, i) => {
+    const s = STARS[key];
+    starAt(key, R).toArray(pos, i * 3);
+    c.setHex(s.color).toArray(col, i * 3);
+    size[i] = pxOf(s.mag);
+    vis[i] = 1;
+    index[key] = i;
+  });
+  extra.forEach((s, j) => {
+    const i = keys.length + j;
+    pos.set([s.v[0] * R, s.v[1] * R, s.v[2] * R], i * 3);
+    c.setHex(s.tint).multiplyScalar(s.glow ? 1 : 0.55 + 0.45 * s.b).toArray(col, i * 3);
+    size[i] = s.glow ? 70 + 60 * s.b : 3.2 + 2.6 * s.b;
+    kind[i] = s.glow ? 2 : 1;
+    vis[i] = s.glow ? s.b : 0.45 + 0.55 * s.b;
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  geo.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
+  geo.setAttribute('aVis', new THREE.BufferAttribute(vis, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uScale: { value: 1 }, uOp: { value: 1 }, uNight: { value: 1 }, uClip: { value: clip ? 1 : 0 } },
+    vertexShader: STAR_VERT, fragmentShader: STAR_FRAG,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  points.renderOrder = 2;
+  const baseVis = vis.slice();
+  return {
+    points, mat, index,
+    /** 星ごとの見える・見えない（keys に入っている星だけ出す。null = ぜんぶ）。暗い星は on で切りかえる */
+    setVisible(only, faintOn) {
+      for (let i = 0; i < n; i++) vis[i] = i < keys.length ? (only && !only.has(keys[i]) ? 0 : 1) : (faintOn ? baseVis[i] : 0);
+      geo.attributes.aVis.needsUpdate = true;
+    },
+  };
+}
+
+// ---------- 星座の線（細い帯にして、少し太く見せる） ----------
+const LINE_VERT = `
+attribute vec3 aSide; attribute float aVis;
+uniform float uWidth;
+varying float vY; varying float vA;
+void main() {
+  vec4 w = modelMatrix * vec4(position + aSide * uWidth, 1.0);
+  vY = w.y; vA = aVis;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const LINE_FRAG = `
+uniform vec3 uColor; uniform float uOp; uniform float uClip;
+varying float vY; varying float vA;
+void main() {
+  if (uClip > 0.5 && vY < 0.0) discard;
+  if (vA * uOp < 0.004) discard;
+  gl_FragColor = vec4(uColor, vA * uOp);
+}`;
+
+function makeLines(R, clip) {
+  const pos = [], side = [], idx = [];
+  const range = {}; // 星座ごとの、頂点の範囲
+  let v = 0;
+  for (const key in CONSTELLATIONS) {
+    const start = v;
+    for (const [a, b] of CONSTELLATIONS[key].lines) {
+      const p = starAt(a, R), q = starAt(b, R);
+      const n = new THREE.Vector3().crossVectors(p, q).normalize(); // 線に直角で、球にそった向き
+      for (const [pt, s] of [[p, -1], [p, 1], [q, 1], [q, -1]]) {
+        pos.push(pt.x, pt.y, pt.z);
+        side.push(n.x * s, n.y * s, n.z * s);
+      }
+      idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+      v += 4;
+    }
+    range[key] = [start, v];
+  }
+  const vis = new Float32Array(v).fill(1);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 3));
+  geo.setAttribute('aVis', new THREE.BufferAttribute(vis, 1));
+  geo.setIndex(idx);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uWidth: { value: 0.08 }, uOp: { value: 1 }, uClip: { value: clip ? 1 : 0 }, uColor: { value: new THREE.Color(0xa9c2ff) } },
+    vertexShader: LINE_VERT, fragmentShader: LINE_FRAG,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  return {
+    mesh, mat,
+    /** fn(星座のkey, 星座) → 線のこさ（0 = 出さない） */
+    setVisible(fn) {
+      for (const key in range) {
+        const a = fn(key, CONSTELLATIONS[key]);
+        vis.fill(a, range[key][0], range[key][1]);
+      }
+      geo.attributes.aVis.needsUpdate = true;
+    },
+  };
+}
+
 /** 神目線：はるか遠くの宇宙にある星座（動かない）。太陽系のすぐ外にあるように見えないよう、ずっと外に置く */
 export function createSpaceStars(scene, radius = STAR_SPHERE_R) {
+  // 赤道座標の球を、世界座標（黄道面が水平）に合わせる
   const group = new THREE.Group();
-  const at = (s) => {
-    const p = A.equatorialToWorld(s.ra * 15, s.dec);
-    return new THREE.Vector3(p.x, p.y, p.z).multiplyScalar(radius);
-  };
-  for (const key in STARS) {
-    const sp = starSprite(STARS[key].color, sizeOf(STARS[key].mag) * radius * 0.03);
-    sp.position.copy(at(STARS[key]));
-    group.add(sp);
-  }
-  const pts = [];
+  const ax = (ra, dec) => new THREE.Vector3().copy(A.equatorialToWorld(ra, dec));
+  group.matrix.makeBasis(ax(0, 0), ax(90, 0), ax(0, 90));
+  group.matrixAutoUpdate = false;
+  const cloud = makeCloud(radius, false, false);
+  cloud.mat.uniforms.uScale.value = Math.min(window.devicePixelRatio || 1, 1.5) * 0.8;
+  const fig = makeLines(radius, false);
+  fig.mat.uniforms.uWidth.value = radius * 0.0012;
+  fig.mat.uniforms.uOp.value = 0.6;
+  fig.setVisible((key, c) => (c.thin ? 0.3 : 0.75));
+  group.add(fig.mesh, cloud.points);
   const labels = [];
   for (const key in CONSTELLATIONS) {
     const c = CONSTELLATIONS[key];
-    for (const [a, b] of c.lines) pts.push(at(STARS[a]), at(STARS[b]));
-    if (c.label) {
-      const l = makeLabel(c.name, 'tag mini star');
-      l.position.copy(at(STARS[c.label])).multiplyScalar(1.03);
-      group.add(l);
-      labels.push(l);
-    }
+    if (!c.far || !c.label) continue;
+    const l = makeLabel(c.name, 'tag mini star');
+    l.position.copy(starAt(c.label, radius * 1.03));
+    group.add(l);
+    labels.push(l);
   }
-  group.add(new THREE.LineSegments(
-    new THREE.BufferGeometry().setFromPoints(pts),
-    new THREE.LineBasicMaterial({ color: 0x9fb8ff, transparent: true, opacity: 0.7 })
-  ));
   scene.add(group);
   return {
     update(state) {
@@ -59,34 +199,61 @@ export function createSpaceStars(scene, radius = STAR_SPHERE_R) {
   };
 }
 
+/**
+ * 神目線の年周運動で使う、星座の形（線と星）。まん中を原点にした、たいらな絵。
+ * 地球から見上げたときと同じ向き（上が北、左が東）。size = 星座のまん中から 1ラジアンはなれた星までの長さ
+ */
+export function createFigure(key, size) {
+  const con = CONSTELLATIONS[key];
+  const c = constellationCenter(con);
+  const center = new THREE.Vector3(...c.vec);
+  const pole = new THREE.Vector3(0, 0, 1);
+  const east = new THREE.Vector3().crossVectors(pole, center).normalize();
+  const north = new THREE.Vector3().crossVectors(center, east).normalize();
+  const flat = (k) => {
+    const v = new THREE.Vector3(...eqVec(STARS[k].ra * 15, STARS[k].dec));
+    return new THREE.Vector3(-v.dot(east) * size, v.dot(north) * size, 0);
+  };
+  const group = new THREE.Group();
+  const pts = [];
+  for (const [a, b] of con.lines) pts.push(flat(a), flat(b));
+  group.add(new THREE.LineSegments(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color: 0xa9c2ff, transparent: true, opacity: 0.85 })
+  ));
+  for (const k of starsOf(con)) {
+    const sp = starSprite(STARS[k].color, Math.max(2.2, 5.2 - 0.9 * STARS[k].mag));
+    sp.position.copy(flat(k));
+    group.add(sp);
+  }
+  return group;
+}
+
 /** 人目線：半球の上の星。時刻と緯度で位置が変わる */
 export function createDomeStars(scene, domePoint, R) {
-  const sprites = {};
-  const starLabels = {};
-  for (const key in STARS) {
-    sprites[key] = starSprite(STARS[key].color, sizeOf(STARS[key].mag) * 2.6);
-    scene.add(sprites[key]);
-    if (STARS[key].name) {
-      starLabels[key] = makeLabel(STARS[key].name, 'tag mini star');
-      scene.add(starLabels[key]);
-    }
-  }
-  const conLabels = {};
-  let segCount = 0;
+  // 赤道座標の球。update のたびに、その時刻・その緯度の向きに回す
+  const sphere = new THREE.Group();
+  sphere.matrixAutoUpdate = false;
+  const cloud = makeCloud(R * 0.995, true, true);
+  const fig = makeLines(R * 0.99, true);
+  sphere.add(fig.mesh, cloud.points);
+  scene.add(sphere);
+
+  // 名前の札：星座（まん中の上に置く）と、名前のある星
+  const cons = {};
+  const zodiacKeys = new Set();
   for (const key in CONSTELLATIONS) {
-    segCount += CONSTELLATIONS[key].lines.length;
-    if (CONSTELLATIONS[key].label) {
-      conLabels[key] = makeLabel(CONSTELLATIONS[key].name, 'tag star');
-      scene.add(conLabels[key]);
-    }
+    const c = CONSTELLATIONS[key];
+    cons[key] = { c, center: constellationCenter(c), label: makeLabel(c.name, 'tag mini star'), item: null };
+    scene.add(cons[key].label);
+    if (c.zodiac !== undefined) for (const s of starsOf(c)) zodiacKeys.add(s);
   }
-  const lineGeo = new THREE.BufferGeometry();
-  lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segCount * 6), 3));
-  const lineMat = new THREE.LineBasicMaterial({ color: 0xbcd0ff, transparent: true, depthWrite: false });
-  const lines = new THREE.LineSegments(lineGeo, lineMat);
-  lines.frustumCulled = false;
-  lines.renderOrder = 2;
-  scene.add(lines);
+  const named = {};
+  for (const key in STARS) {
+    if (!STARS[key].name) continue;
+    named[key] = { label: makeLabel(STARS[key].name, 'tag mini star name') };
+    scene.add(named[key].label);
+  }
 
   // 注目する星（問題で使う「南中していた星」など）
   const marker = starSprite(0xfff2a0, 5.5);
@@ -127,75 +294,85 @@ export function createDomeStars(scene, domePoint, R) {
     scene.add(pathMesh);
   }
 
-  const pos = {};
-  const NEAR_TAG = 0.33; // 札どうしが重なると見なす角度（約19°）
-  const aa = {}; // 星の高度・方位
   let lastScale = 0;
+  let visKey = '';
+  let items = []; // 重なりを調べる札（優先の高い順）
+  let inside = true;
   /** hv = 人目線（中から見るか・印の大きさ・札の位置を聞く） */
   function update(state, d, hv) {
     const show = state.showStars;
-    const inside = hv.isInside();
-    // 中から見るときは星が近いので、印を小さくする
-    const S = hv.markScale();
+    const annual = state.mode === 'annual';
+    inside = hv.isInside();
+    const S = hv.markScale(); // 中から見るときは星が近いので、印を小さくする
     if (S !== lastScale) {
       lastScale = S;
-      for (const key in sprites) sprites[key].scale.setScalar(sizeOf(STARS[key].mag) * 2.6 * S);
       marker.scale.setScalar(5.5 * Math.max(S, 0.5));
       ghost.scale.setScalar(Math.max(S, 0.5));
     }
     const lat = d.lat;
     const nightK = 1 - d.dayK;
+    const night = nightK > 0.4;
+
+    // 球を、いまの空の向きに回す
+    const at = (ra, dec) => {
+      const p = A.altAz(ra, dec, d.lst, lat);
+      return domePoint(p.az, p.alt, 1);
+    };
+    sphere.matrix.makeBasis(at(0, 0), at(90, 0), at(0, 90));
+    sphere.matrixWorldNeedsUpdate = true;
+
+    // 何を出すか：★星座がオフでも、年周運動では黄道十二星座だけは出す
+    const key = show + '|' + annual + '|' + state.track;
+    if (key !== visKey) {
+      visKey = key;
+      const tracking = show && !!CONSTELLATIONS[state.track];
+      fig.setVisible((k, c) => {
+        if (!show) return annual && c.zodiac !== undefined ? 0.85 : 0;
+        if (c.thin) return 0.32;
+        return c.track && c.track === state.track ? 1 : tracking ? 0.5 : 0.8;
+      });
+      cloud.setVisible(show ? null : annual ? zodiacKeys : new Set(), show);
+    }
     // 昼は空が明るいので、ごくうすく（「星はあるが見えない」）
-    const op = show ? Math.max(0.14, nightK) : 0;
-    const labelsOn = show && !state.hidden.labels;
-    for (const key in STARS) {
-      const s = STARS[key];
+    const any = show || annual;
+    cloud.points.visible = fig.mesh.visible = any;
+    cloud.mat.uniforms.uOp.value = Math.max(0.13, nightK);
+    cloud.mat.uniforms.uNight.value = nightK;
+    fig.mat.uniforms.uOp.value = Math.max(0.1, nightK) * 0.75;
+
+    // ---- 名前の札 ----
+    const labelsOn = any && !state.hidden.labels;
+    const sunIdx = annual ? A.sunZodiac(d.T) : -1;
+    const nightIdx = annual ? A.nightZodiac(d.T) : -1;
+    items = [];
+    for (const k in cons) {
+      const o = cons[k];
+      const c = o.c;
+      const zodiac = annual && c.zodiac !== undefined;
+      const mine = !!c.track && c.track === state.track; // いま通り道を出している星座
+      const p = A.altAz(o.center.ra, o.center.dec, d.lst, lat);
+      // 昼は名前を出さない（追っている星座と、年周運動の黄道十二星座は出す）
+      const on = labelsOn && p.alt > 3 && (show || zodiac) && (night || mine || zodiac);
+      o.label.visible = on;
+      if (!on) continue;
+      o.label.position.copy(hv.labelPoint(p.az, Math.min(84, p.alt + Math.min(o.center.radius, 11) * 0.8), inside ? 2 : 4));
+      setText(o.label, c.name + (zodiac && c.zodiac === sunIdx ? '（太陽の方向）' : ''));
+      o.label.element.classList.toggle('dim', (d.tracked !== null && !mine) || (zodiac && !night));
+      const prio = mine ? 90 : zodiac ? (c.zodiac === sunIdx || c.zodiac === nightIdx ? 86 : 80) : 76 - c.rank * 12;
+      items.push({ label: o.label, prio, chars: o.label.element.textContent.length });
+    }
+    for (const k in named) {
+      const o = named[k];
+      const s = STARS[k];
       const p = A.altAz(s.ra * 15, s.dec, d.lst, lat);
-      const up = p.alt > 0;
-      pos[key] = up ? domePoint(p.az, p.alt, R * 0.995) : null;
-      aa[key] = p;
-      const sp = sprites[key];
-      sp.visible = show && up;
-      if (up) {
-        sp.position.copy(pos[key]);
-        sp.material.opacity = op;
-      }
-      const label = starLabels[key];
-      if (label) {
-        const named = (key === 'polaris' && (nightK > 0.4 || state.track === 'polaris'))
-          || (state.track === 'orion' && ORION_NAMES.includes(key));
-        label.visible = labelsOn && up && named && !(state.track === 'marker' && state.marker && pos[key] && pos[key].angleTo(domePoint(d.body.az, Math.max(0, d.body.alt), R)) < NEAR_TAG);
-        if (up) label.position.copy(hv.labelPoint(p.az, p.alt + (s.labelUp || 0), 2.5));
-      }
+      const forced = (k === 'polaris' && state.track === 'polaris') || (state.track === 'orion' && ORION_NAMES.includes(k));
+      const on = labelsOn && show && p.alt > 2 && (night || forced);
+      o.label.visible = on;
+      if (!on) continue;
+      // 名前は星のすぐ下に置く（星座の名前は上にあるので、分かれる）
+      o.label.position.copy(inside ? domePoint(p.az, p.alt - 3.2, R) : hv.labelPoint(p.az, p.alt + (s.labelUp || 0), 2.5));
+      items.push({ label: o.label, prio: forced ? 88 : k === 'polaris' ? 70 : s.mag < 0.6 ? 58 : 46, chars: s.name.length });
     }
-    // 問題の「南中していた星」「はじめの位置」の札の近くでは、星座の名前を出さない（札が重なって読めなくなるため）
-    const mk = state.track === 'marker' && state.marker && show && d.body.alt > 0 ? domePoint(d.body.az, d.body.alt, R) : null;
-    const gh = state.ghost && state.revealed && show && state.ghost.alt > 0 ? domePoint(state.ghost.az, state.ghost.alt, R) : null;
-    const crowded = (v) => (!!mk && v.angleTo(mk) < NEAR_TAG) || (!!gh && v.angleTo(gh) < NEAR_TAG);
-    // 星座の線（両はしが地平線より上のときだけ）
-    const arr = lineGeo.attributes.position.array;
-    let n = 0;
-    for (const key in CONSTELLATIONS) {
-      const c = CONSTELLATIONS[key];
-      for (const [a, b] of c.lines) {
-        if (!pos[a] || !pos[b]) continue;
-        arr.set([pos[a].x, pos[a].y, pos[a].z, pos[b].x, pos[b].y, pos[b].z], n * 6);
-        n++;
-      }
-      const label = conLabels[key];
-      if (label) {
-        const lp = pos[c.label];
-        const mine = c.track && c.track === state.track; // いま通り道を出している星座
-        // 昼は名前を出さない（追っている星座だけ出す）
-        label.visible = labelsOn && !!lp && (nightK > 0.4 || mine) && !(lp && crowded(lp));
-        label.element.classList.toggle('dim', d.tracked !== null && !mine);
-        if (lp) label.position.copy(inside ? hv.labelPoint(aa[c.label].az, aa[c.label].alt, 4) : lp.clone().multiplyScalar(1.12));
-      }
-    }
-    lineGeo.setDrawRange(0, n * 2);
-    lineGeo.attributes.position.needsUpdate = true;
-    lines.visible = show;
-    lineMat.opacity = op * 0.8;
 
     // 通り道（問題で「確かめる」を押すまでは、かくす）
     rebuildPath(lat, d.tracked && !state.hidden.track ? d.tracked : null, inside);
@@ -205,7 +382,8 @@ export function createDomeStars(scene, domePoint, R) {
     if (m && m.alt > 0) {
       marker.position.copy(domePoint(m.az, m.alt, R * 0.995));
       markerLabel.position.copy(hv.labelPoint(m.az, m.alt, 4));
-      markerLabel.element.textContent = state.marker.name;
+      setText(markerLabel, state.marker.name);
+      items.push({ label: markerLabel, prio: 100, chars: state.marker.name.length, fixed: true });
     }
     // はじめの位置
     const g = state.ghost && state.revealed && show ? state.ghost : null;
@@ -218,7 +396,27 @@ export function createDomeStars(scene, domePoint, R) {
       // 動いた星の札と重ならないよう、印の下・星から遠い側へずらして置く
       const away = d.tracked ? (A.norm180(g.az - d.body.az) >= 0 ? 1 : -1) : 0;
       ghostLabel.position.copy(domePoint(g.az + away * 12, g.alt - 9, R + 2));
+      if (ghostLabel.visible) items.push({ label: ghostLabel, prio: 99, chars: 6, fixed: true });
     }
+    items.sort((a, b) => b.prio - a.prio);
   }
-  return { update };
+
+  /**
+   * 描く直前に呼ぶ：点と線の太さを画面に合わせ、重なる札を消す（見回すたびに変わるので、ここでやる）
+   * @param extras ほかの札の場所 [{pos: Vector3, w, h}]（太陽・月など。ここと重なる星の名前は出さない）
+   */
+  function frame(camera, rect, extras) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const big = document.body.classList.contains('big');
+    const k = Math.max(0.75, Math.min(1.6, rect.h / 560));
+    cloud.mat.uniforms.uScale.value = dpr * k * (inside ? 1 : 0.62) * (big ? 1.15 : 1);
+    // 線は、画面でおよそ 1.8px の太さ
+    fig.mat.uniforms.uWidth.value = inside ? Math.tan((camera.fov * Math.PI) / 360) * R * (1.8 / Math.max(200, rect.h)) : 0.13;
+    if (!items.length) return;
+    camera.updateMatrixWorld();
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    const s = big ? (window.innerWidth >= 1600 ? 1.5 : 1.3) : 1;
+    declutter(items, extras, camera, rect, s);
+  }
+  return { update, frame };
 }

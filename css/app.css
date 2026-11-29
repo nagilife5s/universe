@@ -396,3 +396,52 @@ body.time-locked .mode-row { pointer-events: none; opacity: 0.45; }
   body.big #clock-date { font-size: 18px; }
   body.big #clock-time { font-size: 32px; }
 }
+
+/* ---------- 日付のスライダー（時刻のスライダーと見分けがつくように、形と色を変える） ---------- */
+#dates { flex: 1; min-width: 0; }
+#date-wrap { flex: 1; min-width: calc(150px * var(--s)); position: relative; padding-bottom: calc(15px * var(--s)); --thumb: calc(18px * var(--s)); }
+#date {
+  -webkit-appearance: none; appearance: none; width: 100%; height: calc(12px * var(--s)); margin: 0; display: block; border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  /* 冬（青）→ 春（もも色）→ 夏（緑）→ 秋（だいだい）→ 冬。白い線は 春分・夏至・秋分・冬至 */
+  background:
+    linear-gradient(90deg, transparent 21.7%, #fff 21.7%, #fff 22.3%, transparent 22.3%, transparent 46.9%, #fff 46.9%, #fff 47.5%, transparent 47.5%,
+      transparent 72.7%, #fff 72.7%, #fff 73.3%, transparent 73.3%, transparent 97.3%, #fff 97.3%, #fff 97.9%, transparent 97.9%),
+    linear-gradient(90deg, #5a7fd6 0%, #f0a8c8 24%, #6fcf8a 48%, #f0a04a 76%, #5a7fd6 100%);
+}
+#date::-webkit-slider-thumb {
+  -webkit-appearance: none; width: var(--thumb); height: calc(30px * var(--s)); border-radius: 6px;
+  background: linear-gradient(180deg, #fff, #c8f2d6); border: 3px solid #2f9a5c; box-shadow: 0 0 8px rgba(0, 0, 0, 0.6); cursor: grab;
+}
+#date::-moz-range-thumb {
+  width: calc(14px * var(--s)); height: calc(26px * var(--s)); border-radius: 6px; background: #e4f8ea; border: 3px solid #2f9a5c;
+}
+#date-ticks {
+  position: absolute; left: calc(var(--thumb) / 2); right: calc(var(--thumb) / 2); bottom: 0; height: calc(14px * var(--s));
+  font-size: calc(12px * var(--s)); line-height: 1.1; color: var(--sub);
+}
+#date-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+#date-ticks small { font-size: 0.8em; }
+/* せまいときは「1月 2 3 … 12」と、数字だけにする */
+@media (max-width: 1500px) { #date-ticks span + span small { display: none; } }
+body.big #date-ticks span + span small { display: none; }
+.hint.cal { color: #9fe0b4; font-weight: 700; }
+.hint.clk { color: #ffe59a; font-weight: 700; }
+body.time-locked #date-wrap { opacity: 0.4; }
+body.hide-clock #date-wrap { visibility: hidden; }
+#numbers { flex: none; }
+/* 星の名前（1等星など）：星座の名前と見分けがつくよう、わくなしの小さい字 */
+.label.tag.star.name { border-color: transparent; background: transparent; color: #fff3cf; font-size: calc(12.5px * var(--s)); padding: 0 2px; text-shadow: 0 0 4px #000, 0 0 2px #000, 0 1px 2px #000; }
+#human.sky .label.tag.mini.star { font-size: calc(13px * var(--s)); }
+#human.sky .label.tag.star.name { font-size: calc(12px * var(--s)); }
+@media (max-width: 1250px) {
+  #dates { flex-basis: 100%; }
+}
+/* 昼の一言は、右上のボタンと重ならないよう、左に出す */
+#day-star-note { left: 12px; right: auto; text-align: left; max-width: 46%; }
+@media (max-width: 899px), (orientation: portrait) {
+  .hint.clk { display: none; }
+}
+/* スライダーが短いとき（金星のモードなど）は、月の数字を1つおきにする */
+#date-wrap { container-type: inline-size; }
+@container (max-width: 250px) { #date-ticks span:nth-child(even) { display: none; } }

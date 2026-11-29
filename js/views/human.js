@@ -1,14 +1,14 @@
 // 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つ：
 //   sky  … 空を見上げる（標準）。半球の中心にいる「あなた」の目の位置から空を見る
 //   dome … 透明半球で見る。教科書の透明半球の図のように、半球を外から見る
-import { makeLabel, setText } from '../renderer.js?v=0.8.8';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.8.8';
-import { skyMaterial } from '../objects/materials.js?v=0.8.8';
-import * as A from '../astro.js?v=0.8.8';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.8.8';
-import { createDomeStars } from '../objects/sky.js?v=0.8.8';
-import { state as appState, setState } from '../state.js?v=0.8.8';
-import * as L from './look.js?v=0.8.8';
+import { makeLabel, setText } from '../renderer.js?v=0.9.4';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.9.4';
+import { skyMaterial } from '../objects/materials.js?v=0.9.4';
+import * as A from '../astro.js?v=0.9.4';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.9.4';
+import { createDomeStars } from '../objects/sky.js?v=0.9.4';
+import { state as appState, setState } from '../state.js?v=0.9.4';
+import * as L from './look.js?v=0.9.4';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -337,6 +337,16 @@ export function createHumanView(stage, el) {
         }
       }
     }
+    // 星の大きさを画面に合わせ、重なる星の名前を消す（太陽・月・方位などの札の場所は、先にとっておく）
+    const extras = [];
+    if (sun.visible) extras.push({ pos: sun.position, w: 46, h: 46 });
+    if (sunLabel.visible) extras.push({ pos: sunLabel.position, w: 62, h: 28 });
+    if (target && target.name !== '太陽') extras.push({ pos: domePoint(target.az, target.alt), w: 120, h: 84 });
+    if (zenith.visible) extras.push({ pos: zenith.position, w: 54, h: 26 });
+    if (altLabel.visible) extras.push({ pos: altLabel.position, w: 110, h: 28 });
+    if (marks.noon.visible) extras.push({ pos: marks.noon.position, w: 58, h: 26 });
+    for (const key in dirs) extras.push({ pos: dirs[key].position, w: 50, h: 50 });
+    stars.frame(camera, view.rect, extras);
     if (!hintEl) return;
     let dir = null;
     if (inside && target && !drag) {
