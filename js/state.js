@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.6.3';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.7.5';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -11,7 +11,9 @@ export const PLACES = {
 
 // 問題で「予想したら確かめる」を押すまで、かくせるもの
 export const MODES = ['diurnal', 'annual', 'season', 'moon', 'venus', 'scale'];
-export const HIDE_KEYS = ['human', 'numbers', 'labels', 'timeBands', 'clock', 'dirs', 'track', 'dayInfo', 'inset'];
+export const HIDE_KEYS = ['human', 'numbers', 'labels', 'timeBands', 'clock', 'dirs', 'track', 'dayInfo', 'inset', 'moon'];
+// モードを開いたときの神目線の見方
+export const MODE_CAM = { diurnal: 'earth', annual: 'wide', season: 'all', moon: 'moon', venus: 'allTop' };
 export const NOTHING_HIDDEN = Object.fromEntries(HIDE_KEYS.map((k) => [k, false]));
 
 export const state = {

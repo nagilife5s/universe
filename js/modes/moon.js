@@ -1,16 +1,23 @@
 // 月のモード：月の位置と満ち欠け。日食・月食（月の通り道の傾き）
-import { labelKit, registry, drawPhase } from './kit.js?v=0.6.3';
-import { plainTexture } from '../objects/textures.js?v=0.6.3';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.6.3';
-import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.6.3';
-import { state, setState } from '../state.js?v=0.6.3';
-import * as A from '../astro.js?v=0.6.3';
+import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.7.5';
+import { plainTexture } from '../objects/textures.js?v=0.7.5';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.7.5';
+import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.7.5';
+import { state, setState, getPlace } from '../state.js?v=0.7.5';
+import * as A from '../astro.js?v=0.7.5';
 
 const THREE = window.THREE;
 const MOON_ORBIT = 13; // 神目線での月の通り道の半径（実際よりずっと近くにかいている）
 const TILT_SHOW = 3; // 月の通り道の傾き（5.1°）を、見やすいように3倍にしてかく
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 const Y = new THREE.Vector3(0, 1, 0);
+const DAY_STEP = 360 / A.MOON_MONTH; // 月は1日に約12°、東へ動く
+/** 時刻を「10時50分ごろ」のように書く（10分きざみ） */
+const clockText = (h) => {
+  if (h === null) return 'なし';
+  const m = (Math.round(h * 6) * 10) % 1440;
+  return Math.floor(m / 60) + '時' + (m % 60 ? (m % 60) + '分' : '') + 'ごろ';
+};
 
 export function createMoonMode({ god, human }) {
   const kit = labelKit();
@@ -30,27 +37,27 @@ export function createMoonMode({ god, human }) {
   moonMat.uniforms.dark.value = 0.12;
   const moon = new THREE.Mesh(new THREE.SphereGeometry(1.25, 32, 16), moonMat);
   god.scene.add(moon);
-  const moonLabel = kit.make('月', 'tag mini');
-  god.scene.add(moonLabel);
-  const spots = [[0, '新月の位置'], [90, '上弦の月の位置'], [180, '満月の位置'], [270, '下弦の月の位置']].map(([deg, text]) => {
-    const l = kit.make(text, 'tag mini star');
-    god.scene.add(l);
-    return { deg, l };
-  });
-  // 地球のかげ（月食）と、月のかげ（日食）
+  const moonLabel = kit.make('月', 'tag mini', god.scene);
+  const spots = [[0, '新月の位置'], [90, '上弦の月の位置'], [180, '満月の位置'], [270, '下弦の月の位置']]
+    .map(([deg, text]) => ({ deg, l: kit.make(text, 'tag mini star', god.scene) }));
+  // 地球のかげ（月食）：太陽と反対へのびる、うすい円すい
+  const SHADOW_LEN = 24;
   const shadow = new THREE.Mesh(
-    new THREE.CylinderGeometry(EARTH_R * 0.55, EARTH_R * 0.95, 26, 24, 1, true), // 地球から遠いほど細くなる
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.CylinderGeometry(EARTH_R * 0.25, EARTH_R * 0.98, SHADOW_LEN, 32, 1, true), // 地球から遠いほど細くなる
+    new THREE.MeshBasicMaterial({ color: 0x8794c8, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })
   );
   gGroup.add(shadow);
-  const shadowLabel = kit.make('地球のかげ', 'tag mini');
-  const flatLabel = kit.make('黄道面（地球の通り道の面）', 'tag mini sun');
-  const tiltLabel = kit.make('月の通り道（約5°傾いている。図は大きめ）', 'tag mini');
-  god.scene.add(shadowLabel, flatLabel, tiltLabel);
+  const shadowLabel = kit.make('地球のかげ', 'tag mini', god.scene);
+  const flatLabel = kit.make('地球の通り道の面（黄道面）', 'tag mini sun', god.scene);
+  const tiltLabel = kit.make('月の通り道（約5°傾いている。見やすいよう大きめにかいた）', 'tag mini', god.scene);
+  // 月のかげ（日食）：月から地球へとどく明るい線と、地球の上の小さなかげ。かげが当たるのは地球の一部だけ
   const beamGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-  const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: 0x111111 }));
+  const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: 0xff9a5a }));
   beam.frustumCulled = false;
   gGroup.add(beam);
+  const spot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8), new THREE.MeshBasicMaterial({ color: 0x1a1a22 }));
+  gGroup.add(spot);
+  const beamLabel = kit.make('月のかげ（日食が見えるのは、かげが当たる地球の一部だけ）', 'tag mini', god.scene);
 
   // ---------- 人目線：半球の上の月 ----------
   const phaseCanvas = document.createElement('canvas');
@@ -60,22 +67,31 @@ export function createMoonMode({ god, human }) {
   hMoon.scale.set(7, 7, 1);
   hMoon.renderOrder = 3;
   human.scene.add(hMoon);
-  const hLabel = kit.make('月', 'tag mini');
-  human.scene.add(hLabel);
+  const hLabel = kit.make('月', 'tag mini', human.scene);
 
-  // ---------- 右上の説明（見える形） ----------
-  const inset = document.getElementById('inset');
+  // ---------- 説明の枠に出す絵（見える形） ----------
   const big = document.createElement('canvas');
   big.width = big.height = 200;
   let drawnKey = '';
 
-  function update(st, d, active) {
-    gGroup.visible = moon.visible = hMoon.visible = active;
-    if (!active) return kit.hideAll();
-    const labelsOn = !st.hidden.labels;
+  /** 状態から決まる月のようす（神目線・人目線・説明の枠で同じ値を使う） */
+  function look(st, d) {
     const phase = A.norm360(st.moonPhase);
     const ecl = st.eclipse;
     const kind = ecl ? A.eclipseKind(phase, st.moonNode) : null;
+    const lat = ecl ? A.moonLatitude(phase, st.moonNode) : 0;
+    const p = A.eclipticAltAz(d.lambda + phase, lat, d.T, d.lat);
+    const right = (phase < 180) === (d.lat >= 0); // 北半球では、満月までは右側が光る
+    return { phase, ecl, kind, p, right, picKey: Math.round(phase) + '|' + right + '|' + kind };
+  }
+
+  function update(st, d, active) {
+    gGroup.visible = moon.visible = hMoon.visible = active;
+    kit.setActive(active);
+    if (!active) return;
+    const labelsOn = !st.hidden.labels;
+    const { phase, ecl, kind, p, right, picKey } = look(st, d);
+    const moonOn = !st.hidden.moon; // 問題で「月がどこにあるときか」を考える間は、月をかくす
 
     // --- 神目線 ---
     const E = v3(A.earthPosition(d.T, ORBIT_R));
@@ -88,6 +104,7 @@ export function createMoonMode({ god, human }) {
     flat.visible = ecl;
     const at = (deg) => v3(A.eclipticToWorld(d.lambda + deg, MOON_ORBIT)).applyQuaternion(tiltQ);
     const mp = at(phase);
+    moon.visible = moonOn;
     moon.position.copy(E).add(mp);
     moonMat.uniforms.sunDir.value.copy(sunDir);
     // 月食のあいだ、月は地球のかげに入って赤黒くなる
@@ -95,34 +112,36 @@ export function createMoonMode({ god, human }) {
     else moonMat.uniforms.tint.value.set(1, 1, 1);
     moonMat.uniforms.dark.value = kind === 'lunar' ? 0.5 : 0.12;
     moonLabel.position.copy(moon.position).addScaledVector(Y, 3);
-    moonLabel.visible = labelsOn;
+    moonLabel.visible = labelsOn && moonOn;
     for (const s of spots) {
       s.l.position.copy(E).add(at(s.deg).multiplyScalar(1.28));
       s.l.visible = labelsOn && !st.hidden.inset && !ecl;
     }
     shadow.visible = ecl;
-    shadow.position.copy(sunDir).multiplyScalar(-(13 + EARTH_R));
+    shadow.position.copy(sunDir).multiplyScalar(-(SHADOW_LEN / 2 + EARTH_R * 0.2));
     shadow.quaternion.setFromUnitVectors(Y, sunDir.clone().negate());
     shadowLabel.visible = flatLabel.visible = tiltLabel.visible = ecl && labelsOn;
-    shadowLabel.position.copy(E).addScaledVector(sunDir, -(26 + EARTH_R));
-    flatLabel.position.copy(E).add(v3(A.eclipticToWorld(d.lambda + st.moonNode + 90, MOON_ORBIT + 4))).setY(-3);
-    tiltLabel.position.copy(E).add(at(st.moonNode + 90).multiplyScalar(1.15)).addScaledVector(Y, 4);
-    beam.visible = kind === 'solar';
-    if (kind === 'solar') { // 月のかげが地球にとどく
+    // 札は画面のはしで切れないよう、地球の近くに置く
+    shadowLabel.position.copy(E).addScaledVector(sunDir, -(MOON_ORBIT + 5)).addScaledVector(Y, -3);
+    flatLabel.position.copy(E).add(v3(A.eclipticToWorld(d.lambda + st.moonNode + 90, MOON_ORBIT * 0.75))).setY(-4);
+    tiltLabel.position.copy(E).add(at(st.moonNode + 90).multiplyScalar(0.8)).addScaledVector(Y, 5);
+    const solar = kind === 'solar' && moonOn;
+    beam.visible = spot.visible = solar;
+    beamLabel.visible = solar && labelsOn;
+    if (solar) { // 月のかげが地球にとどく
+      const hit = sunDir.clone().multiplyScalar(EARTH_R * 1.01);
       const pos = beamGeo.attributes.position;
       pos.setXYZ(0, mp.x, mp.y, mp.z);
-      pos.setXYZ(1, sunDir.x * EARTH_R, sunDir.y * EARTH_R, sunDir.z * EARTH_R);
+      pos.setXYZ(1, hit.x, hit.y, hit.z);
       pos.needsUpdate = true;
+      spot.position.copy(hit);
+      beamLabel.position.copy(E).add(mp.clone().multiplyScalar(0.55)).addScaledVector(Y, 4);
     }
 
     // --- 人目線 ---
-    const lat = ecl ? A.moonLatitude(phase, st.moonNode) : 0;
-    const p = A.eclipticAltAz(d.lambda + phase, lat, d.T, d.lat);
-    const lit = A.moonLit(phase);
-    const right = (phase < 180) === (d.lat >= 0); // 北半球では、満月までは右側が光る
-    const key = Math.round(phase) + '|' + right + '|' + kind;
-    if (key !== drawnKey) {
-      drawnKey = key;
+    if (picKey !== drawnKey) {
+      drawnKey = picKey;
+      const lit = A.moonLit(phase);
       const lunar = kind === 'lunar';
       for (const [c, r] of [[phaseCanvas, 56], [big, 88]]) {
         const g = c.getContext('2d');
@@ -137,59 +156,98 @@ export function createMoonMode({ god, human }) {
     if (up) {
       hMoon.position.copy(human.domePoint(p.az, p.alt, DOME_R * 0.99));
       hLabel.position.copy(human.domePoint(p.az, p.alt, DOME_R + 6));
+      setText(hLabel, kind === 'solar' ? '月（日食：太陽をかくす）' : kind === 'lunar' ? '月（月食：地球のかげで赤黒い）' : '月');
     }
+  }
 
-    // --- 右上の説明 ---
-    const hide = st.hidden.inset;
+  // --- 説明の枠（見える形・月齢・月の出入り）。書きこむのは ui/inset.js ---
+  function inset(st, d) {
+    const { phase, ecl, kind, p, picKey } = look(st, d);
     const age = (phase / 360) * A.MOON_MONTH;
-    const hour = (h) => Math.round(((h % 24) + 24) % 24) + '時ごろ';
-    let status = '';
-    if (ecl) {
-      status = kind === 'solar' ? '<p class="alert">日食が起こる：太陽 ― 月 ― 地球が一直線</p>'
-        : kind === 'lunar' ? '<p class="alert">月食が起こる：太陽 ― 地球 ― 月が一直線</p>'
-        : '<p>一直線ではないので、日食も月食も起こらない</p>';
-    }
-    const htmlKey = [key, hide, ecl, Math.round(age * 10)].join('|');
-    if (inset.dataset.key !== 'moon' + htmlKey) {
-      inset.dataset.key = 'moon' + htmlKey;
-      inset.innerHTML = hide ? '<p class="formula">どんな形に見える？</p><div class="q">？</div>'
-        : '<p class="formula">' + (kind === 'lunar' ? '月食中の満月' : kind === 'solar' ? '新月（太陽をかくす）' : A.moonName(phase)) + '</p>'
-          + '<div id="phase-slot"></div>'
-          + '<p>月齢 ' + age.toFixed(1) + '　南中 ' + hour(12 + phase / 15) + '</p>'
-          + '<p>月の出 ' + hour(6 + phase / 15) + '　月の入り ' + hour(18 + phase / 15) + '</p>' + status;
-      const slot = document.getElementById('phase-slot');
-      if (slot) slot.appendChild(big);
-    }
+    const up = p.alt > 0;
+    // 月の出・南中・入りは、人目線と同じ計算から出す（季節や場所で1時間ほど変わる）
+    const times = A.moonTimes(d.T, phase, d.lat);
+    const timeText = '南中 ' + clockText(times.transit) + '　月の出 ' + clockText(times.rise) + '　月の入り ' + clockText(times.set);
+    return {
+      key: [picKey, ecl, Math.round(age * 10), up, timeText].join('|'),
+      canvas: big,
+      html: () => {
+        let status = '';
+        if (ecl) {
+          status = kind === 'solar' ? '<p class="alert">日食が起こる：太陽 ― 月 ― 地球が一直線</p>'
+            : kind === 'lunar' ? '<p class="alert">月食が起こる：太陽 ― 地球 ― 月が一直線</p>'
+            : '<p>一直線ではないので、日食も月食も起こらない</p>';
+        } else if (!up) {
+          status = '<p class="alert">いま月は地平線の下（出ていない）。時刻を動かそう</p>';
+        }
+        return '<div class="cols"><div class="col pic" data-slot></div><div class="col">'
+          + '<p class="formula">' + (kind === 'lunar' ? '月食中の満月' : kind === 'solar' ? '新月（太陽をかくす）' : A.moonName(phase))
+          + '<small>　月齢 ' + age.toFixed(1) + '</small></p>'
+          + '<p>' + timeText + '</p>' + status + '</div></div>';
+      },
+    };
   }
 
   function numbers(st, d) {
     const phase = A.norm360(st.moonPhase);
     const p = A.eclipticAltAz(d.lambda + phase, 0, d.T, d.lat);
     return [
-      ['月の形', A.moonName(phase).replace(/（.*）/, '')],
+      ['月の形', A.moonName(phase)],
       ['月齢', ((phase / 360) * A.MOON_MONTH).toFixed(1)],
       ['月の高度', p.alt < 0 ? '地平線の下' : p.alt.toFixed(1) + '°'],
       ['月の方位', p.alt < 0 ? '–' : A.azName(p.az)],
     ];
   }
-  registry.moon = { numbers, inset: true };
+  registry.moon = {
+    numbers, inset, insetQuestion: 'どんな形に見える？',
+    note: '※ 月は1日に約12°ずつ東へ動き、月の出は毎日約50分おそくなる（「1日進める」で確かめられる）',
+  };
 
   // ---------- 操作 ----------
+  /** 月がよく見える時刻へ（上弦は夕方、満月は真夜中、下弦は明け方） */
+  const seeAt = (phase) => ({
+    T: Math.floor(A.roundToMinute(state.T)) + A.moonBestHour(phase) / 24,
+    facing: getPlace().lat < 0 ? 'N' : 'S',
+  });
   const slider = document.getElementById('moon-phase');
   slider.addEventListener('input', () => setState({ moonPhase: Number(slider.value), playing: false }));
-  for (const b of document.querySelectorAll('[data-phase]')) {
-    b.addEventListener('click', () => setState({ moonPhase: Number(b.dataset.phase), playing: false }));
+  const phaseButtons = [...document.querySelectorAll('[data-phase]')];
+  for (const b of phaseButtons) {
+    b.addEventListener('click', () => {
+      const phase = Number(b.dataset.phase);
+      setState({ moonPhase: phase, playing: false, ...seeAt(phase) });
+    });
   }
+  // 1日進める：月は約12°東へ動く。同じ時刻に見ると、月の出は約50分おそくなる
+  document.getElementById('btn-moon-day').addEventListener('click', () => {
+    setState({ moonPhase: A.norm360(state.moonPhase + DAY_STEP), T: state.T + 1, playing: false });
+  });
   document.getElementById('btn-eclipse').addEventListener('click', () => {
-    setState({ eclipse: !state.eclipse, playing: false });
-    god.jump(state.eclipse ? 'earth' : 'moon'); // 傾きは、ななめから見ると分かる
+    const on = !state.eclipse;
+    const phase = A.norm360(state.moonPhase);
+    // 新月・満月のときは、人目線でも見える時刻（正午・真夜中）へ
+    const near = phase < 20 || phase > 340 || Math.abs(phase - 180) < 20;
+    setState({ eclipse: on, playing: false, ...(on && near ? seeAt(phase) : {}) });
+    god.jump(on ? 'earth' : 'moon'); // 傾きは、ななめから見ると分かる
   });
   const PRESET = { solar: { moonPhase: 0, moonNode: 0 }, lunar: { moonPhase: 180, moonNode: 0 }, none: { moonPhase: 180, moonNode: 90 } };
-  for (const b of document.querySelectorAll('[data-ecl]')) {
-    b.addEventListener('click', () => setState({ ...PRESET[b.dataset.ecl], eclipse: true, playing: false }));
+  const eclButtons = [...document.querySelectorAll('[data-ecl]')];
+  for (const b of eclButtons) {
+    b.addEventListener('click', () => {
+      const preset = PRESET[b.dataset.ecl];
+      setState({ ...preset, eclipse: true, playing: false, ...seeAt(preset.moonPhase) });
+    });
   }
   function syncUI() {
-    if (document.activeElement !== slider) slider.value = String(Math.round(A.norm360(state.moonPhase)));
+    const phase = Math.round(A.norm360(state.moonPhase));
+    if (document.activeElement !== slider && !state.hidden.moon) slider.value = String(phase);
+    // 問題で形や月の位置をかくしている間は、選択中の色を付けない（答えのヒントになるため）
+    const show = !state.hidden.inset && !state.hidden.moon;
+    for (const b of phaseButtons) b.classList.toggle('on', show && Number(b.dataset.phase) === phase);
+    for (const b of eclButtons) {
+      const preset = PRESET[b.dataset.ecl];
+      b.classList.toggle('on', show && state.eclipse && preset.moonPhase === phase && preset.moonNode === Math.round(A.norm360(state.moonNode)));
+    }
     document.getElementById('btn-eclipse').classList.toggle('on', state.eclipse);
     document.body.classList.toggle('eclipse', state.eclipse);
   }

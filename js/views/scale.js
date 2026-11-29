@@ -3,12 +3,12 @@
 // しくみ：カメラは動かさず、画面の中心から端までの距離 R（km）を変える。
 //   z = log10(R)。ものは大きさの段（レイヤー）ごとにまとめ、「その段の単位 ÷ R」でちぢめて描く。
 //   小さすぎる段・大きすぎる段は消す。中心は、はじめは地球。太陽系が見える広さになると、太陽へ移る。
-import { makeLabel } from '../renderer.js?v=0.6.3';
-import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture } from '../objects/textures.js?v=0.6.3';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.6.3';
-import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.6.3';
-import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.6.3';
-import * as A from '../astro.js?v=0.6.3';
+import { makeLabel } from '../renderer.js?v=0.7.5';
+import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture } from '../objects/textures.js?v=0.7.5';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.7.5';
+import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.7.5';
+import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.7.5';
+import * as A from '../astro.js?v=0.7.5';
 
 const THREE = window.THREE;
 const VIEW_R = 85; // 画面の中心から上のはしまでが、3Dの中では約85（カメラの位置と視野で決まる）
@@ -130,12 +130,14 @@ export function createScaleView(stage, el) {
     moon.position.set(384400 * Math.cos(0.9), 0, -384400 * Math.sin(0.9));
     L.add(moon);
     addMarker({ at: new THREE.Vector3(0, 6371, 0), unitKm: 1, range: [0, 0, 5.3, 5.7], text: '地球（直径 約1万3千km）', size: 0, labelY: 5 });
+    addMarker({ at: new THREE.Vector3(), unitKm: 1, range: [5.3, 5.7, 6.3, 6.8], text: '地球', cls: 'tag you', size: 0, labelY: -7 });
     addMarker({ at: new THREE.Vector3(6771, 0, 0), unitKm: 1, range: [0, 0, 4.9, 5.2], text: '国際宇宙ステーション（高さ 約400km）', cls: 'tag mini', size: 0, labelY: -5 });
-    addMarker({ at: new THREE.Vector3(0, 0, 42164), unitKm: 1, range: [4.7, 5.0, 5.35, 5.6], text: '気象衛星ひまわり（高さ 約3万6千km）', cls: 'tag mini', size: 0, labelY: -5 });
+    // 軌道の輪の、画面に入りやすい所（左おく）に名前を置く。はじめの広さ（地球）でも輪が見えるので、名前もはじめから出す
+    addMarker({ at: new THREE.Vector3(-42164 * 0.5, 0, -42164 * 0.866), unitKm: 1, range: [0, 0, 5.35, 5.6], text: '気象衛星ひまわりの通り道（高さ 約3万6千km）', cls: 'tag mini', size: 0, labelY: 4 });
     addMarker({ at: moon.position.clone(), unitKm: 1, range: [5.2, 5.5, 6.6, 7.0], text: '月（約38万km）', color: 0xdddddd, size: 3 });
   }
   // 地球の印（太陽系の大きさでは点になる）
-  addMarker({ at: new THREE.Vector3(), unitKm: 1, range: [6.3, 6.8, 10.3, 10.8], text: '地球', cls: 'tag you', color: 0x6fb0ff, size: 4 });
+  addMarker({ at: new THREE.Vector3(), unitKm: 1, range: [6.3, 6.8, 10.3, 10.8], text: '地球', cls: 'tag you', color: 0x6fb0ff, size: 4, labelY: -8 });
 
   // ---------- 2. 太陽系（単位：天文単位）。太陽は地球の左に1天文単位 ----------
   {
@@ -159,7 +161,8 @@ export function createScaleView(stage, el) {
       col.push(0.55, 0.62, 0.8);
     }
     L.add(points(pos, col, 1.6, 0.8));
-    addMarker({ at: new THREE.Vector3(-1 + 150 * Math.cos(0.6), 60, -150 * Math.sin(0.6)), unitKm: KM_PER_AU, range: [10.2, 10.6, 11.4, 11.9], text: '探査機ボイジャー1号（1977年に出発）', cls: 'tag mini', color: 0xfff2a0, size: 3 });
+    addMarker({ at: new THREE.Vector3(-1 + 157 * Math.cos(0.6), 60, -157 * Math.sin(0.6)), unitKm: KM_PER_AU, range: [10.2, 10.6, 11.4, 11.9], text: '探査機ボイジャー1号（1977年に出発。いま約170天文単位）', cls: 'tag mini', color: 0xfff2a0, size: 3 });
+    addMarker({ at: new THREE.Vector3(-1 + 42 * Math.cos(2.4), 0, -42 * Math.sin(2.4)), unitKm: KM_PER_AU, range: [9.5, 9.9, 11.0, 11.5], text: '太陽系外縁天体（めい王星など、小さな天体の集まり）', cls: 'tag mini', size: 0, labelY: -6 });
     const sunSprite = addMarker({ at: new THREE.Vector3(-1, 0, 0), unitKm: KM_PER_AU, range: [6.9, 7.4, 15.6, 16.2], text: '太陽', cls: 'tag sun', color: 0xffe9a0, size: 14, tex: coronaTexture(256) });
     sunSprite.core = addMarker({ at: new THREE.Vector3(-1, 0, 0), unitKm: KM_PER_AU, range: [6.9, 7.4, 15.6, 16.2], color: 0xfff6d0, size: 6 });
   }
@@ -346,6 +349,18 @@ export function createScaleView(stage, el) {
     backdrop.visible = z < 17.8;
     stage.requestRender();
   }
+
+  // 説明の枠（#scale-info）をよけて、空いている所のまん中に絵を置く（枠が札を隠さないように）
+  const infoEl = el.querySelector('#scale-info');
+  view.onMeasure = (rect) => {
+    view.shift.x = view.shift.y = 0;
+    if (!infoEl) return;
+    const box = el.getBoundingClientRect();
+    const info = infoEl.getBoundingClientRect();
+    if (info.width < 1) return;
+    if (info.left - box.left > rect.w * 0.3) view.shift.x = -(box.right - info.left) / 2; // 枠は右はし：絵を左へ
+    else view.shift.y = -(box.bottom - info.top) / 2; // 枠は下：絵を上へ
+  };
 
   return { view, update, controls };
 }

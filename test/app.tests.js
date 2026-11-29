@@ -1,11 +1,16 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.6.3';
-import { PROBLEMS } from '../js/data/problems.js?v=0.6.3';
-import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.6.3';
-import { derive, getTracked } from '../js/derive.js?v=0.6.3';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.6.3';
-import * as A from '../js/astro.js?v=0.6.3';
-import * as C from '../js/data/cosmos.js?v=0.6.3';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.7.5';
+import { PROBLEMS } from '../js/data/problems.js?v=0.7.5';
+import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.7.5';
+import { derive, getTracked } from '../js/derive.js?v=0.7.5';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.7.5';
+import * as A from '../js/astro.js?v=0.7.5';
+import * as C from '../js/data/cosmos.js?v=0.7.5';
+import { insetPlan } from '../js/ui/inset.js?v=0.7.5';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.7.5';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.7.5';
+import { stepTarget, stepLabel } from '../js/ui/problem.js?v=0.7.5';
+import { MODE_CAM, NOTHING_HIDDEN } from '../js/state.js?v=0.7.5';
 
 export function runAppTests() {
   const results = [];
@@ -106,6 +111,75 @@ export function runAppTests() {
   const pv = parseHash('#mode=venus&venus=44', 0);
   ok('金星・月の URL を読む', pv.mode === 'venus' && pv.venusAngle === 44 && parseHash('#mode=moon&moon=400', 0).moonPhase === 40);
   setState({ mode: 'diurnal' });
+
+  // --- 月の URL：ecl がなければ日食・月食の表示は消す ---
+  ok('月の URL に ecl がなければ、日食の表示を消す', parseHash('#mode=moon&moon=0', 0).eclipse === false);
+  ok('月の URL に ecl=1 があれば、日食の表示を出す', parseHash('#mode=moon&moon=0&ecl=1&node=0', 0).eclipse === true);
+  ok('月以外の URL は、日食の表示にさわらない', !('eclipse' in parseHash('#mode=venus&venus=44', 0)) && !('eclipse' in parseHash('#date=6-21', 0)));
+
+  // --- 問題：答えが先に見えない・進め方 ---
+  ok('問題は19問', PROBLEMS.length === 19, String(PROBLEMS.length));
+  const prob = (id) => PROBLEMS.find((q) => q.id === id);
+  ok('問題の題名に答えを書いていない（09-1・09-2）',
+    !/満月|上弦|夕方|南/.test(prob('09-1').title) && !/満月|上弦|夕方|南/.test(prob('09-2').title), prob('09-2').title);
+  ok('10-1 は押すまで月をかくす', prob('10-1').hide.includes('moon') && HIDE_KEYS.includes('moon'));
+  ok('11-1 は押すまで時計をかくす', prob('11-1').hide.includes('clock'));
+  ok('07-3 は押すまで人目線をかくす（星座の色分けと線もいっしょに消える）', prob('07-3').hide.includes('human'));
+  ok('07-1・07-2 は暦の1か月で進める', prob('07-1').step.months === 1 && prob('07-2').step.months === 1);
+  ok('1か月進めるボタンの文字', stepLabel({ months: 1 }) === '1か月進める ▶' && stepLabel(2) === '2時間進める ▶' && stepLabel(-2) === '◀ 2時間もどす');
+  ok('1か月進めた先は、次の月の同じ日・同じ時刻', Math.abs(stepTarget(A.makeT(11, 1, 21), { months: 1 }) - A.makeT(12, 1, 21)) < 1e-9
+    && Math.abs(stepTarget(A.makeT(11, 15, 21), 2) - A.makeT(11, 15, 23)) < 1e-9);
+  ok('どのモードにも神目線の見方が決まっている', MODES.filter((m) => m !== 'scale').every((m) => !!MODE_CAM[m]));
+
+  // --- 説明の枠（#inset）：1か所で決める ---
+  {
+    const fake = (name) => ({ inset: () => ({ key: 'k', html: name + 'の中身' }), insetQuestion: name + 'の問い' });
+    const st = (hidden = {}) => ({ hidden: { ...NOTHING_HIDDEN, ...hidden } });
+    const a = insetPlan('season', fake('季節'), st(), {});
+    const b = insetPlan('moon', fake('月'), st(), {});
+    ok('説明の枠：モードがちがえば key もちがう（前のモードの中身が残らない）', a.show && b.show && a.key !== b.key && a.html === '季節の中身', a.key + ' / ' + b.key);
+    ok('説明の枠：説明のないモードでは出さない', insetPlan('diurnal', undefined, st(), {}).show === false && insetPlan('annual', { numbers() {} }, st(), {}).show === false);
+    ok('説明の枠：人目線をかくしている間は出さない', insetPlan('moon', fake('月'), st({ human: true }), {}).show === false);
+    let called = 0;
+    const q = insetPlan('season', { inset: () => { called++; return { key: 'x', html: '答え' }; }, insetQuestion: '南中高度は？' }, st({ inset: true }), {});
+    ok('説明の枠：かくしている間は「？」と問いだけ（中身を作らない）', q.show && called === 0 && q.html.includes('？') && q.html.includes('南中高度は？') && !q.html.includes('答え'));
+    ok('説明の枠：かくす前と後で key が変わる（押したら書きかわる）', q.key !== insetPlan('season', fake('季節'), st(), {}).key);
+  }
+  // --- 季節の説明：南半球・赤道・北極 ---
+  {
+    const html = (r) => (typeof r.html === 'function' ? r.html() : r.html);
+    setState({ mode: 'season', place: 'tokyo', T: A.makeT(6, 21, 12) });
+    ok('季節：東京の夏至は式つきで 78.4°', seasonFormula(derive()).includes('90° − 35° ＋ 23.4°') && seasonFormula(derive()).includes('78.4°'), seasonFormula(derive()));
+    ok('季節：昼の長さに「約」を付ける', html(seasonInset(state, derive())).includes('約14時間21分'));
+    setState({ place: 'sydney' });
+    ok('季節：シドニーは「北の空」と「季節が逆」を書く',
+      seasonFormula(derive()).includes('北の空') && seasonFormula(derive()).includes('32.6°') && html(seasonInset(state, derive())).includes('南半球は季節が逆'),
+      seasonFormula(derive()));
+    setState({ place: 'northpole', T: A.makeT(12, 22, 12) });
+    ok('季節：北極の冬至は「南中高度 ―」（0.0°と書かない）', seasonFormula(derive()).includes('―') && !seasonFormula(derive()).includes('0.0'), seasonFormula(derive()));
+    const k1 = seasonInset(state, derive()).key;
+    setState({ place: 'tokyo' });
+    ok('季節：場所が変わると説明の key が変わる', seasonInset(state, derive()).key !== k1);
+  }
+  // --- 年周運動の数値：星座は月で決まり、真夜中は食いちがわない ---
+  {
+    setState({ mode: 'annual', place: 'tokyo', T: A.makeT(12, 22, 0), showStars: false, track: 'none' });
+    let n = annualNumbers(derive());
+    ok('年周：12/22 の0時は 太陽＝さそり座、真夜中に南＝おうし座、いま南＝おうし座', n[0][1] === 'さそり座' && n[1][1] === 'おうし座' && n[2][1] === 'おうし座', JSON.stringify(n));
+    setState({ T: A.makeT(12, 22, 12) });
+    n = annualNumbers(derive());
+    ok('年周：12/22 の正午も 太陽＝さそり座（日の途中で変わらない）', n[0][1] === 'さそり座' && n[1][1] === 'おうし座' && n[2][1].startsWith('さそり座') && n[2][1].includes('昼'), JSON.stringify(n));
+    setState({ T: A.makeT(1, 25, 0) });
+    n = annualNumbers(derive());
+    ok('年周：1/25 も 太陽＝いて座、真夜中に南＝ふたご座', n[0][1] === 'いて座' && n[1][1] === 'ふたご座' && n[2][1] === 'ふたご座', JSON.stringify(n));
+    setState({ mode: 'diurnal', T: A.makeT(3, 21, 12) });
+  }
+  // --- 宇宙の広さ：観測できる宇宙より外は、数字を書かない ---
+  ok('宇宙の年齢より長い光の時間は書かない', C.formatLightTime(4.65e10 * C.KM_PER_LY) === '138億年より長い' && C.formatLightTime(1e10 * C.KM_PER_LY) === '100億 年',
+    C.formatLightTime(1e10 * C.KM_PER_LY));
+  ok('観測できる宇宙より外の距離は「465億光年より外」', C.formatDistance(7.5e10 * C.KM_PER_LY) === '約 465億 光年より外', C.formatDistance(7.5e10 * C.KM_PER_LY));
+  ok('「宇宙全体」のボタンは、観測できる宇宙が画面に入る広さ', Math.pow(10, C.STOPS[C.STOPS.length - 1].z) > C.UNIVERSE_LY * C.KM_PER_LY
+    && Math.pow(10, C.STOPS[C.STOPS.length - 1].z) < C.UNIVERSE_LY * C.KM_PER_LY * 1.4);
 
   return results;
 }

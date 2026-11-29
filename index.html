@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.6.3">
+<link rel="stylesheet" href="css/app.css?v=0.7.5">
 </head>
 <body>
 <header id="header">
@@ -44,6 +44,7 @@
       <button class="chip on" data-cam="earth">地球に寄る</button>
       <button class="chip" data-cam="all">全体を見る</button>
     </div>
+    <div id="god-legend" class="legend" hidden></div>
   </section>
   <section id="human" class="view" aria-label="人目線">
     <div class="view-title human"><b>人目線</b><small>地上から見る（地球は止まっていると約束）</small></div>
@@ -123,42 +124,59 @@
     </div>
   </div>
   <div class="row mode-row" data-for="annual">
-    <span class="hint">同じ時刻のまま</span>
-    <button class="chip" id="btn-month-back">◀ 1か月もどす</button>
-    <button class="chip" id="btn-month-fwd">1か月進める ▶</button>
+    <span class="group">
+      <span class="hint">同じ時刻のまま</span>
+      <button class="chip" id="btn-month-back">◀ 1か月もどす</button>
+      <button class="chip" id="btn-month-fwd">1か月進める ▶</button>
+    </span>
     <span class="sep"></span>
-    <span class="hint">時刻</span>
-    <button class="chip" data-hour="18">夕方（18時）</button>
-    <button class="chip" data-hour="21">21時</button>
-    <button class="chip" data-hour="0">真夜中（0時）</button>
-    <button class="chip" data-hour="6">明け方（6時）</button>
+    <span class="group">
+      <span class="hint">時刻</span>
+      <button class="chip" data-hour="18">夕方（18時）</button>
+      <button class="chip" data-hour="21">21時</button>
+      <button class="chip" data-hour="0">真夜中（0時）</button>
+      <button class="chip" data-hour="6">明け方（6時）</button>
+    </span>
   </div>
   <div class="row mode-row" data-for="moon">
-    <span class="hint">月の位置</span>
-    <input id="moon-phase" class="slider" type="range" min="0" max="360" step="1" aria-label="月の位置">
-    <button class="chip" data-phase="0">新月</button>
-    <button class="chip" data-phase="40">三日月</button>
-    <button class="chip" data-phase="90">上弦</button>
-    <button class="chip" data-phase="180">満月</button>
-    <button class="chip" data-phase="270">下弦</button>
+    <span class="group grow">
+      <span class="hint">月の位置</span>
+      <input id="moon-phase" class="slider" type="range" min="0" max="360" step="1" aria-label="月の位置">
+    </span>
+    <span class="group">
+      <button class="chip" data-phase="0">新月</button>
+      <button class="chip" data-phase="40">三日月</button>
+      <button class="chip" data-phase="90">上弦</button>
+      <button class="chip" data-phase="180">満月</button>
+      <button class="chip" data-phase="270">下弦</button>
+      <button class="chip" id="btn-moon-day" title="月は約12°東へ動き、月の出は約50分おそくなる">1日進める ▶</button>
+    </span>
     <span class="sep"></span>
-    <button class="chip" id="btn-eclipse">日食・月食</button>
-    <span class="group" id="eclipse-tools">
-      <button class="chip" data-ecl="solar">日食のならび</button>
-      <button class="chip" data-ecl="lunar">月食のならび</button>
-      <button class="chip" data-ecl="none">ふつうの満月</button>
+    <span class="group">
+      <button class="chip" id="btn-eclipse">日食・月食</button>
+      <span class="group" id="eclipse-tools">
+        <button class="chip" data-ecl="solar">日食のならび</button>
+        <button class="chip" data-ecl="lunar">月食のならび</button>
+        <button class="chip" data-ecl="none">ふつうの満月</button>
+      </span>
     </span>
   </div>
   <div class="row mode-row" data-for="venus">
-    <span class="hint">金星の位置</span>
-    <input id="venus-angle" class="slider" type="range" min="0" max="360" step="1" aria-label="金星の位置">
-    <button class="chip" data-venus="316">よいの明星</button>
-    <button class="chip" data-venus="350">内合の前</button>
-    <button class="chip" data-venus="44">明けの明星</button>
-    <button class="chip" data-venus="180">外合</button>
+    <span class="group grow">
+      <span class="hint">金星の位置</span>
+      <input id="venus-angle" class="slider" type="range" min="0" max="360" step="1" aria-label="金星の位置">
+    </span>
+    <span class="group">
+      <button class="chip" data-venus="316">よいの明星</button>
+      <button class="chip" data-venus="350">地球に近いとき</button>
+      <button class="chip" data-venus="44">明けの明星</button>
+      <button class="chip" data-venus="180">太陽の向こう側</button>
+    </span>
     <span class="sep"></span>
-    <button class="chip" data-sky="evening">夕方の空</button>
-    <button class="chip" data-sky="morning">明け方の空</button>
+    <span class="group">
+      <button class="chip" data-sky="evening">夕方の空</button>
+      <button class="chip" data-sky="morning">明け方の空</button>
+    </span>
   </div>
   <div class="row">
     <div class="group" id="transport">
@@ -180,8 +198,8 @@
     </div>
   </div>
   <div class="foot">
-    <span>※ 授業用に、太陽は正午に南中するとしています</span>
-    <span id="version">v0.6.3</span>
+    <span>※ 授業用に、太陽は正午に南中するとしています　<span id="mode-note"></span></span>
+    <span id="version">v0.7.5</span>
   </div>
 </footer>
 
@@ -190,9 +208,9 @@
   <p id="fatal-detail"></p>
 </div>
 
-<script src="vendor/three.min.js?v=0.6.3"></script>
-<script src="vendor/OrbitControls.js?v=0.6.3"></script>
-<script src="vendor/CSS2DRenderer.js?v=0.6.3"></script>
-<script type="module" src="js/main.js?v=0.6.3"></script>
+<script src="vendor/three.min.js?v=0.7.5"></script>
+<script src="vendor/OrbitControls.js?v=0.7.5"></script>
+<script src="vendor/CSS2DRenderer.js?v=0.7.5"></script>
+<script type="module" src="js/main.js?v=0.7.5"></script>
 </body>
 </html>

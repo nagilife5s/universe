@@ -1,20 +1,47 @@
 // モードを作るための小さな道具
-import { makeLabel } from '../renderer.js?v=0.6.3';
+import { makeLabel, setText } from '../renderer.js?v=0.7.5';
+export { setText };
 
 // モードごとの「数値パネルの中身」などを登録する場所
 export const registry = {};
 
-/** 3D の文字ラベルをまとめて管理する（モードを切り替えたら、まとめて消せるように） */
+/**
+ * 3D の文字ラベルをまとめて管理する。
+ * 使わないモードのラベルは scene から外す（外しておけば、毎フレームの位置計算をしなくてすむ）
+ */
 export function labelKit() {
   const labels = [];
+  const groups = new Map(); // scene → そのモードのラベルを入れる Group
+  let active = true;
   return {
-    make(text, cls) {
+    /** ラベルを作って scene に入れる */
+    make(text, cls, scene) {
       const l = makeLabel(text, cls);
       labels.push(l);
+      if (scene) {
+        if (!groups.has(scene)) {
+          const g = new window.THREE.Group();
+          groups.set(scene, g);
+          scene.add(g);
+        }
+        groups.get(scene).add(l);
+      }
       return l;
     },
-    hideAll() {
-      for (const l of labels) l.visible = false;
+    /** モードに入った／出たとき。出るときは全部消して scene から外す */
+    setActive(on) {
+      if (on === active) return;
+      active = on;
+      for (const [scene, g] of groups) {
+        if (on) scene.add(g);
+        else scene.remove(g);
+      }
+      if (!on) {
+        for (const l of labels) {
+          l.visible = false;
+          l.element.style.display = 'none'; // scene から外すと自動では消えないので、ここで消す
+        }
+      }
     },
   };
 }

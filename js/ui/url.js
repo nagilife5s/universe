@@ -1,11 +1,11 @@
 // URL と状態の同期。問題は #q=06-2 だけ（答えは入れない）。
 // 自由操作は #mode=diurnal&date=12-22&t=14:00&place=tokyo&face=S&track=orion
-import { state, setState, subscribe, PLACES, MODES } from '../state.js?v=0.6.3';
-import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.6.3';
-import { TRACKS } from '../data/stars.js?v=0.6.3';
-import { findProblem } from '../data/problems.js?v=0.6.3';
-import { openProblem } from './problem.js?v=0.6.3';
-import * as A from '../astro.js?v=0.6.3';
+import { state, setState, subscribe, PLACES, MODES } from '../state.js?v=0.7.5';
+import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.7.5';
+import { TRACKS } from '../data/stars.js?v=0.7.5';
+import { findProblem } from '../data/problems.js?v=0.7.5';
+import { openProblem } from './problem.js?v=0.7.5';
+import * as A from '../astro.js?v=0.7.5';
 
 export function buildHash() {
   if (state.problem) return '#q=' + state.problem;
@@ -38,7 +38,9 @@ export function parseHash(hash, nowT) {
     const v = Number(params.get(key));
     if (params.get(key) !== null && Number.isFinite(v)) patch[name] = ((v % 360) + 360) % 360;
   }
+  // 月のモードの URL に ecl がなければ、日食・月食の表示は消す（前の表示が残らないように）
   if (params.get('ecl') === '1') patch.eclipse = true;
+  else if (patch.mode === 'moon') patch.eclipse = false;
   let day = null, minutes = null;
   const d = /^(\d{1,2})-(\d{1,2})$/.exec(params.get('date') || '');
   if (d) {

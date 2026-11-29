@@ -1,10 +1,10 @@
 // 人目線（地上から見る）：透明半球を外から見る。地球は止まっていると約束して、太陽が動く
-import { makeLabel } from '../renderer.js?v=0.6.3';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.6.3';
-import { skyMaterial } from '../objects/materials.js?v=0.6.3';
-import * as A from '../astro.js?v=0.6.3';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.6.3';
-import { createDomeStars } from '../objects/sky.js?v=0.6.3';
+import { makeLabel, setText } from '../renderer.js?v=0.7.5';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.7.5';
+import { skyMaterial } from '../objects/materials.js?v=0.7.5';
+import * as A from '../astro.js?v=0.7.5';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.7.5';
+import { createDomeStars } from '../objects/sky.js?v=0.7.5';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -154,12 +154,32 @@ export function createHumanView(stage, el) {
 
   // ---------- カメラ（自分では回せない。向くボタンでゆっくり回る） ----------
   let camAngle = 0;
+  let fit = 1; // 半球の大きさ（1 = 画面いっぱい）。見出しや説明の枠をよける分だけ小さくする
   function placeCamera() {
     const a = camAngle * RAD;
-    camera.position.set(Math.sin(a) * 124, 62, Math.cos(a) * 124);
+    camera.position.set((Math.sin(a) * 124) / fit, 62 / fit, (Math.cos(a) * 124) / fit);
     camera.lookAt(0, 5, 0);
   }
   placeCamera();
+  // 上の見出しと、下の説明の枠（#inset）をよけて、空いている所のまん中に半球を置く
+  // （高い位置の太陽や月が見出しに隠れたり、説明の枠が主役を隠したりしないように）
+  const titleEl = el.querySelector('.view-title');
+  const insetEl = el.querySelector('#inset');
+  const buttonsEl = el.querySelector('.view-buttons');
+  view.onMeasure = (rect) => {
+    const box = el.getBoundingClientRect();
+    const top = titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - box.top) : 0;
+    let bottom = 0;
+    if (insetEl && !insetEl.hidden) {
+      // 枠は「向く方角」のボタンの上にある。ボタンの分はもとから地面に重なっているので、枠の高さだけよける
+      const buttonsTop = buttonsEl ? buttonsEl.getBoundingClientRect().top : box.bottom;
+      bottom = Math.max(0, Math.min(buttonsTop, box.bottom) - insetEl.getBoundingClientRect().top);
+    }
+    const free = rect.h - top - bottom;
+    fit = Math.max(0.5, Math.min(1, free / rect.h));
+    view.shift.y = (top - bottom) / 2;
+    placeCamera();
+  };
   let turning = null;
   function face(key, animate = true) {
     const to = FACING_ANGLE[key];
@@ -246,12 +266,17 @@ export function createHumanView(stage, el) {
       pos.setXYZ(1, 0, 0.2, 0);
       pos.setXYZ(2, f.x, 0.2, f.z);
       pos.needsUpdate = true;
-      altLabel.position.copy(domePoint(p.az, p.alt / 2, DOME_R * 0.42));
-      altLabel.element.textContent = '高度 ' + p.alt.toFixed(1) + '°';
+      // 札は「あなた」の近く・少し上に置く（奥にある方位の丸の裏にならないように）
+      // 札は線のとちゅうの、画面で右どなりに置く（奥にある方位の丸や、線そのものと重ならないように）
+      const a = FACING_ANGLE[state.facing] * RAD;
+      altLabel.position.copy(s).multiplyScalar(0.42);
+      altLabel.position.x += Math.cos(a) * 21;
+      altLabel.position.z -= Math.sin(a) * 21;
+      setText(altLabel, '高度 ' + p.alt.toFixed(1) + '°');
     }
     const showLabels = !state.hidden.labels;
     sunLabel.visible = showLabels && up;
-    youLabel.element.textContent = 'あなた（' + place.name + '）';
+    setText(youLabel, 'あなた（' + place.name + '）');
   }
 
   return { view, scene, update, domePoint };

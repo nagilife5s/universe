@@ -1,5 +1,5 @@
 // 天文計算のテスト。Node（test/run.mjs）とブラウザ（test/astro.html）の両方で使う
-import * as A from '../js/astro.js?v=0.6.3';
+import * as A from '../js/astro.js?v=0.7.5';
 
 export function runTests() {
   const results = [];
@@ -184,19 +184,64 @@ export function runTests() {
     near('太陽は黄道上にある（赤緯）', q.dec, A.sunDec(lam), 1e-9);
     near('太陽は黄道上にある（赤経）', A.norm180(q.ra - A.sunRA(lam)), 0, 1e-9);
   }
-  const zname = (m, d) => A.ZODIAC[A.zodiacIndex(A.sunLongitude(A.makeT(m, d)))];
+  const zname = (m, d, h = 12) => A.ZODIAC[A.sunZodiac(A.makeT(m, d, h))];
+  const nname = (m, d, h = 12) => A.ZODIAC[A.nightZodiac(A.makeT(m, d, h))];
   truthy('1月の太陽は、いて座の方向', zname(1, 15) === 'いて座', zname(1, 15));
   truthy('月ごとの太陽の方向の星座（教科書の順）',
     [[2, 'やぎ座'], [3, 'みずがめ座'], [4, 'うお座'], [5, 'おひつじ座'], [6, 'おうし座'], [7, 'ふたご座'], [8, 'かに座'],
       [9, 'しし座'], [10, 'おとめ座'], [11, 'てんびん座'], [12, 'さそり座']].every(([m, n]) => zname(m, 15) === n));
-  truthy('1月の真夜中に南に見えるのは、ふたご座',
-    A.ZODIAC[A.zodiacIndex(A.sunLongitude(A.makeT(1, 15)) + 180)] === 'ふたご座');
+  truthy('星座は月で決まる：1月は1日から31日まで、いて座', [1, 10, 25, 31].every((d) => zname(1, d, 0) === 'いて座' && zname(1, d, 23.9) === 'いて座'));
+  truthy('星座は月で決まる：冬至の日（12/22）は0時も正午も、さそり座・おうし座',
+    zname(12, 22, 0) === 'さそり座' && zname(12, 22, 12) === 'さそり座' && nname(12, 22, 0) === 'おうし座' && nname(12, 22, 12) === 'おうし座');
+  truthy('星座は月で決まる：月が変わると次の星座', zname(1, 31, 23) === 'いて座' && zname(2, 1, 0) === 'やぎ座' && zname(12, 31, 23) === 'さそり座');
+  truthy('1月の真夜中に南に見えるのは、ふたご座', nname(1, 15, 0) === 'ふたご座');
+  truthy('真夜中は「いま南の空」と「真夜中に南」が同じ星座',
+    [[1, 15], [12, 22], [6, 21], [1, 31], [3, 1]].every(([m, d]) => A.southZodiac(A.makeT(m, d, 0)) === A.nightZodiac(A.makeT(m, d, 0))));
+  truthy('南の空の星座は2時間に1つずつ移る（1月：21時おうし座の手前、22時おうし座、2時かに座）',
+    A.ZODIAC[A.southZodiac(A.makeT(1, 15, 22))] === 'おうし座' && A.ZODIAC[A.southZodiac(A.makeT(1, 15, 2))] === 'かに座'
+    && A.ZODIAC[A.southZodiac(A.makeT(1, 15, 12))] === 'いて座');
+  {
+    // 星座の中心は、その月の15日の太陽の方向に近い
+    let worst = 0;
+    for (let m = 1; m <= 12; m++) worst = Math.max(worst, Math.abs(A.norm180(A.sunLongitude(A.makeT(m, 15)) - A.zodiacCenter(m - 1))));
+    near('星座の中心は、その月の15日の太陽の方向（ずれ3°以内）', worst, 0, 3);
+    // 真夜中に南の星座の中心は、真夜中に子午線の近く
+    const T = A.makeT(1, 15, 0);
+    const p = A.eclipticAltAz(A.zodiacCenter(A.nightZodiac(T)), 0, T, 35);
+    truthy('1月15日0時、ふたご座は南の空の高い所', p.alt > 60 && Math.abs(p.H) < 5, JSON.stringify(p));
+  }
+  // --- 暦の1か月送り ---
+  near('11月1日21時の1か月後は12月1日21時', A.addMonths(A.makeT(11, 1, 21), 1), A.makeT(12, 1, 21), 1e-9);
+  near('12月1日の1か月後は1月1日', A.addMonths(A.makeT(12, 1, 21), 1), A.makeT(1, 1, 21), 1e-9);
+  near('1月31日の1か月後は2月28日', A.addMonths(A.makeT(1, 31, 6), 1), A.makeT(2, 28, 6), 1e-9);
+  {
+    let T = A.makeT(11, 1, 21);
+    for (let i = 0; i < 12; i++) T = A.addMonths(T, 1);
+    near('1か月送りを12回で、同じ日時にもどる', T, A.makeT(11, 1, 21), 1e-9);
+    const lst0 = A.lst(A.makeT(11, 1, 21));
+    near('12回送ると、星は同じ位置（南中）にもどる', A.norm180(A.lst(T) - lst0), 0, 1e-6);
+  }
   near('真夜中、太陽と反対の黄道上の点は真南', A.eclipticAltAz(A.sunLongitude(A.makeT(1, 15, 0)) + 180, 0, A.makeT(1, 15, 0), 35).az, 180, 0.6);
   // --- 月 ---
   near('新月は光って見えない', A.moonLit(0), 0, 1e-9);
   near('上弦の月は半分', A.moonLit(90), 0.5, 1e-9);
   near('満月は全部', A.moonLit(180), 1, 1e-9);
   truthy('月の形の名前', A.moonName(0) === '新月' && A.moonName(90) === '上弦の月' && A.moonName(180) === '満月' && A.moonName(270) === '下弦の月');
+  truthy('月の形の名前：間の形', A.moonName(40) === '三日月' && A.moonName(70) === '三日月と上弦の間' && A.moonName(135) === '上弦と満月の間'
+    && A.moonName(225) === '満月と下弦の間' && A.moonName(290) === '下弦と新月の間');
+  {
+    // 月の出・南中・月の入りは、人目線と同じ計算（春分・東京）
+    const T = A.makeT(3, 21, 18);
+    const up = A.moonTimes(T, 90, 35), full = A.moonTimes(A.makeT(3, 21, 0), 180, 35);
+    near('上弦の月の出（春分・東京）は11時前', up.rise, 10.85, 0.25);
+    near('上弦の月の南中は18時ごろ', up.transit, 18, 0.25);
+    near('満月の月の出は18時ごろ', full.rise, 18, 0.3);
+    near('満月の月の入りは6時ごろ', full.set, 6, 0.3);
+    const alt = (h) => A.eclipticAltAz(A.sunLongitude(A.makeT(3, 21, h)) + 90, 0, A.makeT(3, 21, h), 35).alt;
+    truthy('月の出の時刻に、人目線の月は地平線', Math.abs(alt(up.rise)) < 0.3, String(alt(up.rise)));
+    truthy('月がよく見える時刻：上弦18時・満月0時・下弦6時・新月12時',
+      A.moonBestHour(90) === 18 && A.moonBestHour(180) === 0 && A.moonBestHour(270) === 6 && A.moonBestHour(0) === 12 && A.moonBestHour(40) === 18);
+  }
   near('満月は真夜中に真南', A.eclipticAltAz(A.sunLongitude(A.makeT(3, 21, 0)) + 180, 0, A.makeT(3, 21, 0), 35).az, 180, 0.01);
   truthy('上弦の月は夕方に南の空', (() => {
     const T = A.makeT(3, 21, 18);

@@ -172,13 +172,13 @@ body.hide-clock #time, body.hide-clock #ticks { visibility: hidden; }
 
 /* はじめての人への一言 */
 #first-hint {
-  position: absolute; left: calc(100% + 16px); top: 50%; transform: translateY(-50%); z-index: 6; pointer-events: none;
+  position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); z-index: 6; pointer-events: none;
   background: #ffb84a; color: #2a1500; font-weight: 800; font-size: calc(15px * var(--s)); white-space: nowrap;
   padding: 6px 14px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
 }
 #first-hint::after {
-  content: ""; position: absolute; right: 100%; top: 50%; transform: translateY(-50%);
-  border: 8px solid transparent; border-right-color: #ffb84a;
+  content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 8px solid transparent; border-top-color: #ffb84a;
 }
 body.touched #first-hint, body.in-problem #first-hint { display: none; }
 
@@ -247,7 +247,7 @@ body.mode-scale #scale-bar {
 }
 .view-title.scale { border-left-color: var(--sun); }
 #scale-info {
-  position: absolute; top: 10px; right: 12px; z-index: 3; pointer-events: none; width: min(46%, calc(520px * var(--s)));
+  position: absolute; top: 10px; right: 12px; z-index: 3; pointer-events: none; width: min(32%, calc(400px * var(--s)));
   background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 16px 10px;
 }
 #scale-info b { font-size: calc(24px * var(--s)); color: #ffe59a; }
@@ -290,33 +290,77 @@ body.eclipse #eclipse-tools { display: flex; }
 }
 .slider::-moz-range-thumb { width: calc(26px * var(--s)); height: calc(26px * var(--s)); border-radius: 50%; background: #e6e6e0; border: 3px solid #fff; }
 #venus-angle { background: linear-gradient(90deg, #6a5a30, #fff2c8 50%, #6a5a30); }
+/* 人目線の下の「説明の枠」：下辺に横長で置く（主役の天体を隠さないように）。
+   中身は ui/inset.js が書く。3D の半球は、この枠の高さだけ上へよける（views/human.js） */
 #inset {
-  position: absolute; bottom: 10px; right: 12px; z-index: 3; pointer-events: none;
-  width: min(44%, calc(250px * var(--s))); text-align: center;
-  background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; padding: 6px 10px 8px;
-  font-size: calc(13px * var(--s)); line-height: 1.4;
+  position: absolute; left: 12px; right: 12px; bottom: calc(40px * var(--s) + 18px); z-index: 4; pointer-events: none;
+  background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; padding: 4px 12px 6px;
+  font-size: calc(14px * var(--s)); line-height: 1.35;
 }
-#inset p { margin: 2px 0; }
+#inset .cols { display: flex; align-items: center; justify-content: center; gap: calc(16px * var(--s)); }
+#inset .col { min-width: 0; }
+#inset .col.light { display: flex; align-items: center; gap: 8px; flex: 1; }
+#inset .col.table { flex: none; }
+#inset .col.pic { flex: none; }
+#inset p { margin: 1px 0; }
 #inset b { color: #ffe59a; }
 #inset .formula { font-size: calc(16px * var(--s)); font-weight: 800; }
+#inset > .formula { text-align: center; }
+#inset .formula small { font-size: calc(14px * var(--s)); font-weight: 400; color: var(--sub); }
+#inset .small { color: var(--sub); }
 #inset .alert { color: #ffb84a; font-weight: 800; }
-#inset canvas { width: calc(132px * var(--s)); height: auto; display: block; margin: 2px auto; }
-#inset svg { max-width: 100%; height: auto; }
-#inset table { width: 100%; border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
-#inset th, #inset td { padding: 1px 4px; border-top: 1px solid var(--line); }
+#inset canvas { height: calc(74px * var(--s)); width: auto; display: block; }
+body.mode-venus #inset canvas { height: calc(96px * var(--s)); }
+#inset svg { width: calc(96px * var(--s)); height: auto; flex: none; }
+#inset table { border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#inset th, #inset td { padding: 0 6px; border-top: 1px solid var(--line); }
 #inset tr.me th, #inset tr.me td { color: #ffe59a; font-weight: 800; }
 #inset .q {
-  width: 2.2em; height: 2.2em; line-height: 2.2em; margin: 8px auto; border-radius: 50%; font-size: calc(40px * var(--s)); font-weight: 800;
-  border: 3px dashed var(--human); color: var(--human);
+  width: 1.8em; height: 1.8em; line-height: 1.8em; text-align: center; flex: none; border-radius: 50%;
+  font-size: calc(26px * var(--s)); font-weight: 800; border: 3px dashed var(--human); color: var(--human);
 }
 .label.tag.star.sun { border-color: var(--sun); color: #ffe59a; }
 body.mode-moon #day-star-note, body.mode-venus #day-star-note { display: none; }
-@media (max-width: 899px), (orientation: portrait) {
-  #inset { width: min(46%, 230px); }
-}
+/* 真夜中に南の空に見える星座（太陽の方向の星座と、色と枠の太さで見分ける） */
+.label.tag.star.night { border-color: #7fe0ff; color: #c8f6ff; border-width: 2.5px; }
+.label.tag.star.sun { border-width: 2.5px; }
 
-/* 説明の枠があるモードでは、向きのボタンを左半分におさめる。問題で固定中は、モードの操作もできない */
-#inset { z-index: 4; }
+/* 問題で固定中は、モードの操作もできない */
 #cover { z-index: 5; }
-#human.has-inset .view-buttons { max-width: 52%; }
 body.time-locked .mode-row { pointer-events: none; opacity: 0.45; }
+
+/* 操作の行は、意味のまとまり（.group）ごとに折り返す */
+.mode-row .group { flex-wrap: nowrap; }
+.mode-row .group.grow { flex: 1; min-width: calc(220px * var(--s)); }
+.mode-row { row-gap: 6px; }
+
+/* 神目線の凡例（年周運動の線の説明など）。3D の中の札にすると重なるので、枠の外に出した */
+.legend {
+  position: absolute; left: 12px; bottom: calc(40px * var(--s) + 18px); z-index: 2; pointer-events: none;
+  background: rgba(10, 14, 40, 0.82); border: 1px solid var(--line); border-radius: 10px; padding: 3px 10px 4px;
+  font-size: calc(14px * var(--s)); line-height: 1.4;
+}
+.legend p { margin: 0; white-space: nowrap; }
+.legend .ln { display: inline-block; width: 1.8em; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.legend .ln.sun { background: #ffd54f; }
+.legend .ln.night { background: #7fe0ff; }
+.legend .ln.you { background: var(--you); }
+.legend b.sun { color: #ffe59a; }
+.legend b.night { color: #9fe8ff; }
+
+/* 時刻の目盛り：昼が短い日は、日の出を左へ・日の入りを右へ寄せて重ならないようにする */
+#ticks span.left { transform: translateX(-100%); }
+#ticks span.right { transform: translateX(0); }
+
+/* 「大きく」で画面の幅が足りないとき（1366px のパソコンなど）：タブを2段目へ、下のバーは少し小さく */
+@media (max-width: 1599px) {
+  body.big #header { flex-wrap: wrap; row-gap: 4px; }
+  body.big #modes { order: 5; flex-basis: 100%; }
+  body.big #bar { --s: 1.1; gap: 4px; }
+  body.big #bar .row { gap: 10px; row-gap: 4px; }
+  body.big .num { min-width: 0; padding: 1px 8px; }
+}
+@media (max-width: 899px), (orientation: portrait) {
+  .mode-row .sep { display: none; }
+  body.mode-scale #btn-big { margin-left: auto; }
+}

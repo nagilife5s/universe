@@ -1,15 +1,35 @@
 // 問題モード：問題を選ぶ → 状況をセット → 予想 → 「予想したら確かめる」で表示
-import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.6.3';
-import { PROBLEMS, findProblem } from '../data/problems.js?v=0.6.3';
-import { getTracked } from '../derive.js?v=0.6.3';
-import * as A from '../astro.js?v=0.6.3';
+import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.7.5';
+import { PROBLEMS, findProblem } from '../data/problems.js?v=0.7.5';
+import { getTracked } from '../derive.js?v=0.7.5';
+import * as A from '../astro.js?v=0.7.5';
+
+import { setText } from '../renderer-text.js?v=0.7.5';
 
 const $ = (id) => document.getElementById(id);
+
+// 「○時間進める／1か月進める」のアニメーション。問題やモードが変わったら、必ず止める
+let stopStep = null;
+export function stopStepping() {
+  if (stopStep) stopStep();
+  stopStep = null;
+}
+/** ボタンの文字 */
+export function stepLabel(step) {
+  if (typeof step === 'object') return step.months ? step.months + 'か月進める ▶' : step.days + '日進める ▶';
+  return step > 0 ? step + '時間進める ▶' : '◀ ' + -step + '時間もどす';
+}
+/** 進めた先の時刻。months は暦の1か月（同じ日・同じ時刻）、days は日数、数字は時間 */
+export function stepTarget(T, step) {
+  if (typeof step === 'object') return step.months ? A.addMonths(T, step.months) : T + step.days;
+  return T + step / 24;
+}
 
 /** 問題を開く */
 export function openProblem(id, god) {
   const p = findProblem(id);
   if (!p) return false;
+  stopStepping();
   const T = A.makeT(p.date[0], p.date[1], p.hour);
   const hidden = { ...NOTHING_HIDDEN };
   for (const k of p.hide) if (HIDE_KEYS.includes(k)) hidden[k] = true;
@@ -34,6 +54,7 @@ export function openProblem(id, god) {
 
 /** 問題をやめて、自由に動かす状態にもどす */
 export function closeProblem() {
+  stopStepping();
   setState({
     problem: null, revealed: false, timeLocked: false, hidden: { ...NOTHING_HIDDEN },
     marker: null, ghost: null, track: state.track === 'marker' ? 'none' : state.track,
@@ -65,27 +86,35 @@ export function setupProblems({ god, stage }) {
   });
 
   // 「2時間進める／もどす」：ゆっくり動かして、ちょうどで止める
-  let stepping = null;
   $('btn-step').addEventListener('click', () => {
     const p = findProblem(state.problem);
-    if (!p || !p.step || stepping) return;
+    if (!p || !p.step || stopStep) return;
     const from = state.T;
-    const byDays = typeof p.step === 'object'; // 日数で進めるときは、時刻を変えずに1日ずつ進める
-    const to = from + (byDays ? p.step.days : p.step / 24);
+    const mode = state.mode;
+    const byDays = typeof p.step === 'object'; // 日・月で進めるときは、時刻を変えずに1日ずつ進める
+    let span = stepTarget(from, p.step) - from;
+    if (byDays && span < 0) span += A.YEAR_DAYS; // 12月 → 1月
     let t = 0;
     setState({ playing: false });
-    stepping = stage.animate((dt) => {
+    const cancel = stage.animate((dt) => {
+      // 途中で問題やモードが変わったら、そこで止める（日付や時刻を上書きし続けない）
+      if (state.problem !== p.id || state.mode !== mode) {
+        stopStep = null;
+        return false;
+      }
       t = Math.min(1, t + dt / (byDays ? 2.4 : 1.6));
-      setState({ T: byDays ? from + Math.round((to - from) * t) : from + (to - from) * t });
+      setState({ T: byDays ? from + Math.round(span * t) : from + span * t });
       if (t >= 1) {
-        stepping = null;
+        stopStep = null;
         return false;
       }
     });
+    stopStep = cancel;
   });
 
   const cover = $('cover');
   const humanTools = [...document.querySelectorAll('#human .view-tools, #human .view-buttons')];
+  const modeRows = [...document.querySelectorAll('.mode-row')];
   function render() {
     const p = findProblem(state.problem);
     const covered = !!p && state.hidden.human;
@@ -96,18 +125,16 @@ export function setupProblems({ god, stage }) {
     document.body.classList.toggle('time-locked', state.timeLocked);
     cover.hidden = !covered;
     for (const el of humanTools) el.inert = covered; // かくれている間は、裏のボタンに Tab で入れない
+    for (const el of modeRows) el.inert = state.timeLocked; // 固定中は、月・金星のスライダーをキーボードでも動かせない
     if (select.value !== (p ? p.id : '')) select.value = p ? p.id : '';
     if (!p) return;
-    $('problem-id').textContent = '問題 ' + p.id;
-    $('problem-text').textContent = state.revealed ? p.answer : p.text;
+    setText($('problem-id'), '問題 ' + p.id);
+    setText($('problem-text'), state.revealed ? p.answer : p.text);
     $('problem-text').classList.toggle('answer', state.revealed);
     $('btn-reveal').hidden = state.revealed || covered; // かくれている間は、覆いの上のボタンを使う
     const step = $('btn-step');
     step.hidden = !(state.revealed && p.step);
-    if (p.step) {
-      step.textContent = typeof p.step === 'object' ? (p.step.days >= 28 ? '1か月進める ▶' : p.step.days + '日進める ▶')
-        : p.step > 0 ? p.step + '時間進める ▶' : '◀ ' + -p.step + '時間もどす';
-    }
+    if (p.step) setText(step, stepLabel(p.step));
   }
   subscribe(render);
   render();

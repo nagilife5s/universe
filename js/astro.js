@@ -305,15 +305,41 @@ export function eclipticAltAz(lon, lat, T, placeLat) {
   return altAz(e.ra, e.dec, lst(T), placeLat);
 }
 
-// 教科書の図に合わせて、30°ずつ等しく分ける（1月の太陽は、いて座の方向）
+// 教科書の図に合わせて、太陽の方向の星座は「月」で決める（1月 いて座、2月 やぎ座 … 12月 さそり座）。
+// その月の間は同じ星座（黄経で区切ると、冬至の日の途中で切りかわってしまうため）
 export const ZODIAC = ['いて座', 'やぎ座', 'みずがめ座', 'うお座', 'おひつじ座', 'おうし座', 'ふたご座', 'かに座', 'しし座', 'おとめ座', 'てんびん座', 'さそり座'];
-/** 黄経 → 黄道十二星座の番号（0 = いて座） */
-export function zodiacIndex(lon) {
-  return Math.floor(norm360(lon - 270) / 30) % 12;
+/** 月（1〜12）→ 太陽と同じ方向にある黄道十二星座の番号（0 = いて座） */
+export function zodiacOfMonth(month) {
+  return (((month - 1) % 12) + 12) % 12;
 }
-/** 星座の中心の黄経 */
+/** その日時の月（表示と同じく、分に丸めてから決める） */
+function monthOf(T) {
+  return splitT(roundToMinute(T)).month;
+}
+/** 太陽と同じ方向の星座（昼の空にあって見えない） */
+export function sunZodiac(T) {
+  return zodiacOfMonth(monthOf(T));
+}
+/** 真夜中に南の空に見える星座（太陽の反対側） */
+export function nightZodiac(T) {
+  return (sunZodiac(T) + 6) % 12;
+}
+/** いま南の空（子午線）に来ている星座。真夜中は nightZodiac と同じで、2時間に1つずつ東どなりへ移る */
+export function southZodiac(T) {
+  const t = splitT(roundToMinute(T));
+  const fromMidnight = t.hours >= 12 ? t.hours - 24 : t.hours;
+  return (((zodiacOfMonth(t.month) + 6 + Math.round(fromMidnight / 2)) % 12) + 12) % 12;
+}
+/** 星座の中心の黄経（その月の15日ごろの太陽の黄経） */
 export function zodiacCenter(i) {
-  return norm360(285 + 30 * i);
+  return norm360(295 + 30 * i);
+}
+
+/** 同じ日・同じ時刻のまま、暦の n か月後へ（31日 → 30日の月は月末に合わせる） */
+export function addMonths(T, n) {
+  const t = splitT(roundToMinute(T));
+  const month = ((((t.month - 1 + n) % 12) + 12) % 12) + 1;
+  return monthDayToDay(month, Math.min(t.date, MONTH_DAYS[month - 1])) + t.minutes / 1440;
 }
 
 // ---------- 月 ----------
@@ -332,13 +358,47 @@ export function moonLit(phase) {
 export function moonName(phase) {
   const p = norm360(phase);
   if (p < 8 || p > 352) return '新月';
-  if (p < 78) return '三日月（新月のあと）';
+  if (p < 55) return '三日月';
+  if (p < 78) return '三日月と上弦の間';
   if (p <= 102) return '上弦の月';
-  if (p < 172) return '上弦をすぎた月';
+  if (p < 172) return '上弦と満月の間';
   if (p <= 188) return '満月';
-  if (p < 258) return '満月をすぎた月';
+  if (p < 258) return '満月と下弦の間';
   if (p <= 282) return '下弦の月';
+  if (p < 305) return '下弦と新月の間';
   return '新月の前の細い月';
+}
+/**
+ * その日の月の出・南中・月の入りの時刻（時）。月は太陽から東へ phase だけはなれた黄道上の点とする（人目線と同じ計算）
+ * @returns {{rise:number|null, transit:number, set:number|null}}
+ */
+export function moonTimes(T, phase, lat) {
+  const day = Math.floor(T);
+  const altAt = (h) => {
+    const t = day + h / 24;
+    return eclipticAltAz(sunLongitude(t) + phase, 0, t, lat).alt;
+  };
+  const STEP = 0.1;
+  let rise = null, set = null, transit = 0, best = -999;
+  let prev = altAt(0);
+  if (prev > best) { best = prev; transit = 0; }
+  for (let i = 1; i <= 240; i++) {
+    const h = i * STEP;
+    const cur = altAt(h);
+    if (cur > best) { best = cur; transit = h; }
+    if (prev <= 0 && cur > 0 && rise === null) rise = h - STEP + (STEP * -prev) / (cur - prev);
+    if (prev > 0 && cur <= 0 && set === null) set = h - STEP + (STEP * prev) / (prev - cur);
+    prev = cur;
+  }
+  return { rise, transit, set };
+}
+/** 月がよく見える時刻（時）と向き：新月は正午、上弦は夕方、満月は真夜中、下弦は明け方 */
+export function moonBestHour(phase) {
+  const p = norm360(phase);
+  if (p < 20 || p > 340) return 12;
+  if (p < 135) return 18;
+  if (p <= 225) return 0;
+  return 6;
 }
 /**
  * 日食・月食が起こるか。太陽・月・地球がほぼ一直線のときだけ起こる

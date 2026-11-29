@@ -1,11 +1,11 @@
 // 神目線（宇宙から見る）：太陽・公転軌道・自転する地球・「あなた」・時刻帯
-import { makeLabel } from '../renderer.js?v=0.6.3';
-import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.6.3';
-import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.6.3';
-import { createSpaceStars } from '../objects/sky.js?v=0.6.3';
-import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.6.3';
-import * as A from '../astro.js?v=0.6.3';
-import { getPlace } from '../state.js?v=0.6.3';
+import { makeLabel, setText } from '../renderer.js?v=0.7.5';
+import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.7.5';
+import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.7.5';
+import { createSpaceStars } from '../objects/sky.js?v=0.7.5';
+import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.7.5';
+import * as A from '../astro.js?v=0.7.5';
+import { getPlace } from '../state.js?v=0.7.5';
 
 const THREE = window.THREE;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -109,6 +109,8 @@ export function createGodView(stage, el) {
   let lastLambda = null;
   let cancelTween = null;
   let onCamera = () => {};
+  let wideFit = 1; // 「黄道十二星座まで入る広さ」の大きさ（1 = 画面いっぱい）
+  let nearScale = 1; // 「地球に寄る」の近さ。月のモードでは、月の通り道まで入るように引く
   const yAxis = new THREE.Vector3(0, 1, 0);
   const scopeOf = (k) => (k.startsWith('earth') || k === 'moon' ? 'earth' : 'all');
 
@@ -117,10 +119,10 @@ export function createGodView(stage, el) {
     // 太陽が画面の左に来る向き（夕方側）
     const q = v3(A.eclipticToWorld(A.sunLongitude(T) + 90, 1));
     const south = getPlace().lat < 0; // 南半球は、下から見上げる（「あなた」が見える側）
-    if (k === 'earth') return { target: E, pos: E.clone().addScaledVector(q, 15).addScaledVector(yAxis, south ? -16 : 25) };
+    if (k === 'earth') return { target: E, pos: E.clone().addScaledVector(q, 15 * nearScale).addScaledVector(yAxis, (south ? -16 : 25) * nearScale) };
     if (k === 'earthTop') return { target: E, pos: E.clone().addScaledVector(yAxis, 30).addScaledVector(q, 0.05) };
     if (k === 'moon') return { target: E, pos: E.clone().addScaledVector(yAxis, 58).addScaledVector(q, 0.1) }; // 月の通り道まで入る高さ
-    if (k === 'wide') return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 150, 215) }; // 黄道十二星座まで入る広さ
+    if (k === 'wide') return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 150 / wideFit, 215 / wideFit) }; // 黄道十二星座まで入る広さ
     if (k === 'allTop') return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 215, 0.2) };
     return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 95, 150) };
   }
@@ -166,6 +168,17 @@ export function createGodView(stage, el) {
       controls.update();
     };
   }
+  // 左下の凡例（年周運動）が出ている間は、その高さだけ絵を上へ寄せて小さくする（星座の名前が凡例に隠れないように）
+  const legendEl = el.querySelector('.legend');
+  view.onMeasure = (rect) => {
+    const block = legendEl && !legendEl.hidden ? Math.max(0, el.getBoundingClientRect().bottom - legendEl.getBoundingClientRect().top) : 0;
+    const fit = Math.max(0.6, 1 - block / rect.h);
+    view.shift.y = -block / 2;
+    if (fit === wideFit) return;
+    wideFit = fit;
+    if (kind === 'wide' && !cancelTween) jump('wide', false); // 動いている途中なら、次のコマで新しい位置に向かう
+  };
+
   // 自分で回したら「真上から」ではなくなる
   controls.addEventListener('start', () => {
     if (kind.endsWith('Top')) {
@@ -177,12 +190,13 @@ export function createGodView(stage, el) {
   // ---------- 状態 → 画面 ----------
   const basis = new THREE.Matrix4();
   const up = new THREE.Vector3(0, 1, 0);
-  const flags = { atPole: false, hideLabels: false, showBands: true, hideDirs: false, simple: false };
+  const flags = { atPole: false, hideLabels: false, showBands: true, hideDirs: false, simple: false, farBands: false };
 
   function update(state, d) {
     const T = d.T;
     const place = d.place;
     const E = v3(A.earthPosition(T, ORBIT_R));
+    nearScale = state.mode === 'moon' ? 2.3 : 1;
 
     // カメラは地球について行く（太陽がいつも同じ側に見えるように回す）
     currentT = T;
@@ -211,7 +225,7 @@ export function createGodView(stage, el) {
     const n = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
     you.position.copy(n).multiplyScalar(EARTH_R);
     you.quaternion.setFromUnitVectors(up, n);
-    youLabel.element.textContent = 'あなた（' + place.name + '）';
+    setText(youLabel, 'あなた（' + place.name + '）');
     const north = new THREE.Vector3(-Math.sin(lat) * Math.cos(lon), Math.cos(lat), Math.sin(lat) * Math.sin(lon));
     const east = new THREE.Vector3(-Math.sin(lon), 0, -Math.cos(lon));
     const base = n.clone().multiplyScalar(EARTH_R * 1.04);
@@ -224,7 +238,9 @@ export function createGodView(stage, el) {
     // 時刻帯と太陽の光
     const s = v3(A.sunDirection(T));
     earthMat.uniforms.sunDir.value.copy(s);
-    const bandR = EARTH_R + 3.4;
+    // 金星のモードでは、全体を見ていても「夕方の側・明け方の側」が分かるよう、はなして出す
+    flags.farBands = state.mode === 'venus';
+    const bandR = flags.farBands ? 13 : EARTH_R + 3.4;
     const put = (name, dLambda) => bands[name].position.copy(E).add(v3(A.eclipticToWorld(d.lambda + dLambda, bandR)));
     put('真昼', 0);
     put('夕方', 90);
@@ -257,7 +273,7 @@ export function createGodView(stage, el) {
     rays.visible = near;
     rayLabel.visible = near && !flags.simple;
     earthLabel.visible = !near;
-    for (const k in bands) bands[k].visible = near && flags.showBands;
+    for (const k in bands) bands[k].visible = (near || flags.farBands) && flags.showBands;
   };
 
   return {

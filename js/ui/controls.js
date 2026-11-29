@@ -1,9 +1,9 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES } from '../state.js?v=0.6.3';
-import { derive } from '../derive.js?v=0.6.3';
-import { TRACKS } from '../data/stars.js?v=0.6.3';
-import * as A from '../astro.js?v=0.6.3';
-import { registry } from '../modes/kit.js?v=0.6.3';
+import { state, setState, subscribe, PLACES } from '../state.js?v=0.7.5';
+import { derive } from '../derive.js?v=0.7.5';
+import { TRACKS } from '../data/stars.js?v=0.7.5';
+import * as A from '../astro.js?v=0.7.5';
+import { registry } from '../modes/kit.js?v=0.7.5';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
@@ -23,6 +23,8 @@ export function setupControls({ stage, god }) {
   const camButtons = all('[data-cam]');
   const lockable = [time, $('btn-back'), $('btn-fwd'), $('btn-play'), place, ...dateButtons, ...all('[data-shift]')];
   const touched = () => document.body.classList.add('touched'); // はじめの一言を消す
+  // どこかをさわったら消す（一言は日付のボタンの上に出るので、いつまでも残さない）
+  document.addEventListener('pointerdown', touched, { once: true });
 
   // ---- 時刻 ----
   const day = () => Math.floor(state.T);
@@ -81,11 +83,7 @@ export function setupControls({ stage, god }) {
   }
   for (const b of all('[data-shift]')) {
     b.addEventListener('click', () => {
-      const t = A.splitT(state.T);
-      let month = t.month + Number(b.dataset.shift);
-      if (month < 1) month = 12;
-      if (month > 12) month = 1;
-      setState({ T: A.monthDayToDay(month, Math.min(t.date, A.MONTH_LEN[month - 1])) + minutes() / 1440 });
+      setState({ T: A.addMonths(state.T, Number(b.dataset.shift)) });
     });
   }
   for (const [key, p] of Object.entries(PLACES)) place.add(new Option(p.label, key));
@@ -201,6 +199,7 @@ export function setupControls({ stage, god }) {
     trackKey = key;
     const NIGHT = '#1b2260', DAWN = '#ff9a5a', DAY = '#7fd0ff', NOON = '#fff3b0';
     let bg;
+    let noonText = d.rs.state === 'polarNight' ? '12:00' : '南中 12:00';
     const ticks = [];
     if (d.rs.state === 'normal') {
       const r = (d.rs.sunrise / 24) * 100;
@@ -209,20 +208,23 @@ export function setupControls({ stage, god }) {
         NIGHT + ' 0%', NIGHT + ' ' + (r - 4) + '%', DAWN + ' ' + r + '%', DAY + ' ' + (r + 5) + '%',
         NOON + ' 50%', DAY + ' ' + (s - 5) + '%', DAWN + ' ' + s + '%', NIGHT + ' ' + (s + 4) + '%', NIGHT + ' 100%',
       ].join(', ') + ')';
-      ticks.push([r, '日の出 ' + hm(d.rs.sunrise), 'key sunmark'], [s, '日の入り ' + hm(d.rs.sunset), 'key sunmark']);
+      // 昼が短くて目盛りが近いときは、文字を短くして重ならないようにする
+      const tight = s - r < 34;
+      ticks.push([r, (tight ? '出 ' : '日の出 ') + hm(d.rs.sunrise), 'key sunmark' + (tight ? ' left' : '')],
+        [s, (tight ? '入 ' : '日の入り ') + hm(d.rs.sunset), 'key sunmark' + (tight ? ' right' : '')]);
+      noonText = tight ? '南中' : noonText;
     } else if (d.rs.state === 'midnightSun') {
       bg = 'linear-gradient(90deg, ' + DAY + ', ' + NOON + ' 50%, ' + DAY + ')';
     } else {
       bg = NIGHT;
     }
-    ticks.push([0, '0時', ''], [50, d.rs.state === 'polarNight' ? '12:00' : '南中 12:00', 'key'], [100, '24時', '']);
+    ticks.push([0, '0時', ''], [50, noonText, 'key'], [100, '24時', '']);
     time.style.setProperty('--track', bg);
     $('ticks').innerHTML = ticks
       .map(([x, text, cls]) => '<span class="' + cls + '" style="left:' + Math.max(2, Math.min(98, x)) + '%">' + text + '</span>')
       .join('');
   }
 
-  const api0 = () => registry[state.mode];
   function render() {
     const d = derive();
     set('clock-date', d.clock.month + '月' + d.clock.date + '日');
@@ -244,9 +246,6 @@ export function setupControls({ stage, god }) {
     if (track.value !== tv) track.value = tv;
     // 昼に星を出しているときの一言
     $('day-star-note').hidden = !(state.showStars && d.dayK > 0.6 && !state.hidden.human);
-    // 右上の説明（季節・月・金星）
-    $('inset').hidden = !(api0() && api0().inset) || state.hidden.human;
-    $('human').classList.toggle('has-inset', !$('inset').hidden);
     // 問題で時刻が固定されている間は、時刻・日付・場所を動かせない
     if (lastLocked !== state.timeLocked) {
       lastLocked = state.timeLocked;

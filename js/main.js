@@ -1,19 +1,20 @@
-import { createStage } from './renderer.js?v=0.6.3';
-import { createGodView } from './views/god.js?v=0.6.3';
-import { createHumanView } from './views/human.js?v=0.6.3';
-import { state, setState, subscribe } from './state.js?v=0.6.3';
-import { derive } from './derive.js?v=0.6.3';
-import { setupControls } from './ui/controls.js?v=0.6.3';
-import { setupProblems } from './ui/problem.js?v=0.6.3';
-import { setupUrl, applyHash } from './ui/url.js?v=0.6.3';
-import { monthDayToDay } from './astro.js?v=0.6.3';
-import { createScaleView } from './views/scale.js?v=0.6.3';
-import { setupScaleUI } from './ui/scale-ui.js?v=0.6.3';
-import { closeProblem } from './ui/problem.js?v=0.6.3';
-import { createAnnualMode } from './modes/annual.js?v=0.6.3';
-import { createSeasonMode } from './modes/season.js?v=0.6.3';
-import { createMoonMode } from './modes/moon.js?v=0.6.3';
-import { createVenusMode } from './modes/venus.js?v=0.6.3';
+import { createStage } from './renderer.js?v=0.7.5';
+import { createGodView } from './views/god.js?v=0.7.5';
+import { createHumanView } from './views/human.js?v=0.7.5';
+import { state, setState, subscribe, MODES, MODE_CAM } from './state.js?v=0.7.5';
+import { derive } from './derive.js?v=0.7.5';
+import { setupControls } from './ui/controls.js?v=0.7.5';
+import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.7.5';
+import { setupInset } from './ui/inset.js?v=0.7.5';
+import { registry } from './modes/kit.js?v=0.7.5';
+import { setupUrl, applyHash } from './ui/url.js?v=0.7.5';
+import { monthDayToDay } from './astro.js?v=0.7.5';
+import { createScaleView } from './views/scale.js?v=0.7.5';
+import { setupScaleUI } from './ui/scale-ui.js?v=0.7.5';
+import { createAnnualMode } from './modes/annual.js?v=0.7.5';
+import { createSeasonMode } from './modes/season.js?v=0.7.5';
+import { createMoonMode } from './modes/moon.js?v=0.7.5';
+import { createVenusMode } from './modes/venus.js?v=0.7.5';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;
@@ -51,7 +52,14 @@ function start() {
     moon: createMoonMode({ god, human, stage }),
     venus: createVenusMode({ god, human, stage }),
   };
+  // 人目線の下の「説明の枠」と、神目線の凡例・下の注意書きは、ここ1か所で書く（モードは中身を返すだけ）
+  const renderInset = setupInset(document.getElementById('inset'), document.getElementById('human'), stage.relayout);
+  const legendEl = document.getElementById('god-legend');
+  const noteEl = document.getElementById('mode-note');
+  let legendHtml = null;
+  let noteText = null;
   const update = () => {
+    if (state.mode === 'scale') return; // 宇宙の広さの間は、2つのビューを更新しない（出るときの setState で更新される）
     const d = derive(); // 計算は1回だけ。2つのビューと数値パネルで同じ値を使う
     god.update(state, d);
     human.update(state, d);
@@ -59,13 +67,28 @@ function start() {
       modes[key].update(state, d, state.mode === key);
       if (state.mode === key && modes[key].syncUI) modes[key].syncUI();
     }
+    const api = registry[state.mode];
+    renderInset(state.mode, api, state, d);
+    const legend = api && api.legend ? api.legend(state, d) : '';
+    if (legend !== legendHtml) {
+      legendHtml = legend;
+      legendEl.innerHTML = legend;
+      legendEl.hidden = !legend;
+      stage.relayout(); // 凡例の分だけ、神目線の絵を寄せる
+    }
+    const note = (api && api.note) || '';
+    if (note !== noteText) {
+      noteText = note;
+      noteEl.textContent = note;
+    }
     stage.requestRender();
   };
   subscribe(update);
   update();
 
-  // ---- モードの切り替え（日周運動 ／ 宇宙の広さ） ----
+  // ---- モードの切り替え ----
   let scale = null; // 宇宙の広さの画面は、はじめて開いたときに作る
+  let scaleUI = null;
   let lastMode = null;
   let lastZ = null;
   const tabs = [...document.querySelectorAll('#modes [data-mode]')];
@@ -78,25 +101,35 @@ function start() {
       const patch = { mode, playing: false, zPlaying: false, showStars: false, track: 'none', eclipse: false };
       if (mode === 'annual') patch.T = day + 21 / 24;
       if (mode === 'season') patch.T = day + 0.5;
-      if (mode === 'moon') patch.T = day + 18 / 24;
+      if (mode === 'moon' || mode === 'venus') {
+        // 月・金星は、東京の春分の日の夕方から始める（前のモードの場所や日付のままだと、
+        // 白夜で空が明るいなど、見え方が分かりにくくなるため）
+        patch.place = 'tokyo';
+        patch.facing = 'S';
+        patch.T = monthDayToDay(3, 21) + 18 / 24;
+      }
       setState(patch);
       if (mode === 'venus') modes.venus.showSky('evening');
-      god.jump({ diurnal: 'earth', annual: 'wide', season: 'all', moon: 'moon', venus: 'allTop' }[mode] || 'earth');
     });
   }
   const applyMode = () => {
     if (state.mode !== lastMode) {
+      const prev = lastMode;
+      const first = prev === null;
       lastMode = state.mode;
-      for (const m of ['diurnal', 'annual', 'season', 'moon', 'venus', 'scale']) document.body.classList.toggle('mode-' + m, state.mode === m);
+      // モードをまたいで動き続けるアニメーションを止める
+      stopStepping();
+      if (prev === 'scale' && scaleUI) scaleUI.stopMoving();
+      for (const m of MODES) document.body.classList.toggle('mode-' + m, state.mode === m);
       for (const b of tabs) b.classList.toggle('on', b.dataset.mode === state.mode);
       if (state.mode === 'scale' && !scale) {
         const el = document.getElementById('scale');
         scale = createScaleView(stage, el);
-        setupScaleUI({ stage, el });
+        scaleUI = setupScaleUI({ stage, el });
         lastZ = null;
       }
-      // URL や問題から開いたときも、そのモードの見方にする
-      if (state.mode !== 'scale') god.jump({ diurnal: 'earth', annual: 'wide', season: 'all', moon: 'moon', venus: 'allTop' }[state.mode] || 'earth', false);
+      // そのモードの見方にする（タブ・URL・問題のどこから開いても、ここ1か所）
+      if (state.mode !== 'scale') god.jump(MODE_CAM[state.mode] || 'earth', !first);
       stage.relayout();
     }
     if (scale && state.mode === 'scale' && state.z !== lastZ) {

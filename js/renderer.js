@@ -30,12 +30,17 @@ export function createStage(canvas) {
         h: Math.round(r.height),
       };
       v.labels.setSize(v.rect.w, v.rect.h);
+      if (v.onMeasure && v.rect.w > 1 && v.rect.h > 1) v.onMeasure(v.rect); // 見出しや説明の枠をよけるための寸法をはかる
       if (v.camera.isPerspectiveCamera && v.rect.w > 1 && v.rect.h > 1) {
         // 横幅が狭いときは視野を広げて、左右が切れないようにする
         const aspect = v.rect.w / v.rect.h;
         const t = Math.tan((v.baseFov * Math.PI) / 360);
         v.camera.fov = aspect >= v.minAspect ? v.baseFov : (Math.atan((t * v.minAspect) / aspect) * 360) / Math.PI;
         v.camera.aspect = aspect;
+        // 絵を画面の中でずらす（shift は px。右・下が＋）。見出しや説明の枠に主役が隠れないように
+        const sx = Math.round(v.shift.x), sy = Math.round(v.shift.y);
+        if (sx || sy) v.camera.setViewOffset(v.rect.w, v.rect.h, -sx, -sy, v.rect.w, v.rect.h);
+        else if (v.camera.view) v.camera.clearViewOffset();
         v.camera.updateProjectionMatrix();
       }
     }
@@ -98,6 +103,8 @@ export function createStage(canvas) {
       baseFov: 40,
       minAspect: 1.25,
       beforeRender: null,
+      onMeasure: null,
+      shift: { x: 0, y: 0 },
       rect: { x: 0, y: 0, w: 0, h: 0 },
     };
     views.push(view);
@@ -137,3 +144,5 @@ export function makeLabel(text, className = '') {
   el.textContent = text;
   return new THREE.CSS2DObject(el);
 }
+
+export { setText } from './renderer-text.js?v=0.7.5';

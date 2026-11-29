@@ -21,11 +21,13 @@ index.write_text(html, encoding="utf-8")
 
 count = 0
 # テストも同じ ?v= で読む（付けないと、同じファイルが2回読まれて状態が2つになる）
-files = sorted((ROOT / "js").rglob("*.js")) + sorted((ROOT / "test").glob("*.js")) + sorted((ROOT / "test").glob("*.mjs"))
+# test/*.html の中の import も同じ（ブラウザで開くテストが、古いファイルを使い続けないように）
+files = (sorted((ROOT / "js").rglob("*.js")) + sorted((ROOT / "test").glob("*.js")) + sorted((ROOT / "test").glob("*.mjs"))
+         + sorted((ROOT / "test").glob("*.html")))
 for js in files:
     src = js.read_text(encoding="utf-8")
     new = re.sub(r"(from\s+'\.{1,2}/[^'?]+\.js)(\?v=[0-9.]+)?'", r"\g<1>?v=" + ver + "'", src)
     if new != src:
         js.write_text(new, encoding="utf-8")
         count += 1
-print("v" + ver + " にしました（index.html と JS " + str(count) + " ファイル）")
+print("v" + ver + " にしました（index.html と JS・テスト " + str(count) + " ファイル）")
