@@ -114,7 +114,7 @@ export function coronaTexture(size = 512) {
 }
 
 /** 太陽の表面（つぶつぶと黒点） */
-export function sunTexture(W = 512, H = 256) {
+export function sunTexture(W = 384, H = 192) {
   const c = canvas(W, H);
   const dark = [255, 120, 10], mid = [255, 180, 50], bright = [255, 246, 190];
   paintSphere(c, (d, o, x, y, z) => {
@@ -128,7 +128,7 @@ export function sunTexture(W = 512, H = 256) {
 }
 
 // ---------- 地球 ----------
-// 大陸のおおまかな形（経度, 緯度）。海岸線はノイズで自然な形にくずす
+// 大陸のおおまかな形（経度, 緯度）。最後の3つは氷（グリーンランド・アイスランド・南極）
 const LAND = [
   [[-9,37],[-9,43],[-1,44],[-5,48],[2,51],[8,54],[8,57],[5,58],[6,62],[14,68],[25,71],[40,67],[60,69],[70,73],[90,75],[105,78],[115,74],[140,73],[160,70],[180,68],[180,65],[170,60],[163,58],[156,51],[155,57],[143,59],[135,54],[140,48],[132,43],[128,39],[126,34],[122,40],[118,38],[121,31],[118,24],[110,21],[106,19],[108,12],[105,9],[100,13],[99,7],[103,1],[98,8],[94,16],[90,22],[80,15],[77,8],[73,17],[70,21],[62,25],[57,26],[52,28],[48,30],[51,24],[56,24],[59,22],[52,16],[43,13],[39,21],[35,28],[36,36],[28,36],[27,40],[23,38],[20,40],[18,42],[13,45],[16,41],[15,38],[12,44],[8,44],[3,43],[0,39],[-2,37],[-6,36]],
   [[-6,35],[10,37],[11,33],[20,32],[32,31],[33,29],[37,20],[43,11],[51,11],[48,5],[41,-2],[39,-10],[40,-16],[35,-24],[32,-29],[26,-34],[19,-34],[15,-27],[12,-17],[13,-8],[9,-1],[9,4],[4,6],[-4,5],[-8,4],[-13,9],[-17,14],[-17,21],[-13,27],[-10,31]],
@@ -149,97 +149,6 @@ const LAND = [
   [[-24,65],[-14,65],[-15,66.5],[-22,66]],
   [[-180,-90],[-180,-72],[-120,-74],[-60,-70],[0,-70],[60,-67],[120,-67],[180,-72],[180,-90]],
 ];
-
-function landMask(W, H, blurPx) {
-  const raw = canvas(W, H);
-  const g = raw.getContext('2d');
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = '#fff';
-  for (const pts of LAND) {
-    g.beginPath();
-    pts.forEach(([lon, lat], i) => {
-      const x = ((lon + 180) / 360) * W, y = ((90 - lat) / 180) * H;
-      if (i) g.lineTo(x, y); else g.moveTo(x, y);
-    });
-    g.closePath();
-    g.fill();
-  }
-  const out = canvas(W, H);
-  const o = out.getContext('2d');
-  o.filter = 'blur(' + blurPx + 'px)';
-  o.drawImage(raw, 0, 0);
-  return o.getImageData(0, 0, W, H).data;
-}
-
-/**
- * 地球の表面。map = 昼の色、aux = R:海（光を反射する） G:夜の街明かり
- */
-export function earthTextures(W = 768, H = 384) {
-  const near = landMask(W, H, 1.5);
-  const wide = landMask(W, H, 7);
-  const mapC = canvas(W, H);
-  const auxC = canvas(W, H);
-  const auxG = auxC.getContext('2d');
-  const auxImg = auxG.createImageData(W, H);
-  const ad = auxImg.data;
-
-  const ICE = [238, 243, 248], SAND = [201, 169, 110], SAND2 = [171, 132, 82];
-  const TROP = [28, 84, 40], TROP2 = [48, 118, 54], TEMP = [44, 100, 52], TEMP2 = [98, 138, 72];
-  const BOREAL = [52, 86, 58], TUNDRA = [140, 142, 108], ROCK = [124, 106, 86];
-  const DEEP = [5, 26, 70], SHALLOW = [28, 98, 160];
-
-  paintSphere(mapC, (d, o, x, y, z, lat, px, py) => {
-    const idx = (py * W + px) * 4;
-    const coast = fbm(x * 3.2, y * 3.2, z * 3.2, 5);
-    const m = near[idx] / 255 + (coast - 0.5) * 0.55;
-    const a = Math.abs(lat) + (fbm(x * 6 + 10, y * 6, z * 6, 3) - 0.5) * 14;
-    const isLand = m > 0.5;
-    let col, lights = 0;
-    if (isLand) {
-      const elev = fbm(x * 9 + 30, y * 9, z * 9, 4);
-      const moist = fbm(x * 2.5 + 70, y * 2.5, z * 2.5, 3);
-      let habitable = true;
-      if (a > 66) {
-        col = ICE;
-        habitable = false;
-      } else if (a > 14 && a < 34 && moist < 0.52) {
-        col = mix3(SAND, SAND2, elev);
-        habitable = false;
-      } else if (a < 25) {
-        col = mix3(TROP, TROP2, elev);
-      } else if (a < 52) {
-        col = mix3(TEMP, TEMP2, elev);
-      } else {
-        col = mix3(BOREAL, TUNDRA, clamp01((a - 52) / 14));
-      }
-      if (a <= 66) {
-        col = mix3(col, ROCK, smooth(0.6, 0.72, elev) * 0.8);
-        if (a > 35) col = mix3(col, ICE, smooth(0.7, 0.8, elev));
-        col = mix3(col, ICE, smooth(60, 66, a));
-      }
-      const shade = 0.82 + 0.36 * (elev - 0.5);
-      col = [col[0] * shade, col[1] * shade, col[2] * shade];
-      if (habitable && a < 60) {
-        const cluster = fbm(x * 15 + 5, y * 15, z * 15, 3);
-        if (cluster > 0.55 && hash3(px, py, 11) > 0.5) lights = clamp01((cluster - 0.55) * 7);
-      }
-    } else {
-      const s = clamp01((wide[idx] / 255) * 1.7);
-      col = mix3(DEEP, SHALLOW, s * s);
-      const ripple = 0.92 + 0.16 * fbm(x * 5 + 3, y * 5, z * 5, 3);
-      col = [col[0] * ripple, col[1] * ripple, col[2] * ripple];
-      col = mix3(col, ICE, smooth(70, 76, a)); // 海氷
-    }
-    d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
-    ad[o] = isLand ? 0 : 255;
-    ad[o + 1] = lights * 255;
-    ad[o + 2] = 0;
-    ad[o + 3] = 255;
-  });
-  auxG.putImageData(auxImg, 0, 0);
-  return { map: toTexture(mapC), aux: toTexture(auxC) };
-}
 
 /** 地球（シンプル版）：青い海と緑の大陸、白い氷。授業で場所の見当がつけばよい */
 export function simpleEarthTexture(W = 1024, H = 512) {
@@ -272,23 +181,9 @@ export function simpleEarthTexture(W = 1024, H = 512) {
   return toTexture(c);
 }
 
-/** 雲（白い部分ほど濃い） */
-export function cloudTexture(W = 512, H = 256) {
-  const c = canvas(W, H);
-  paintSphere(c, (d, o, x, y, z, lat) => {
-    const w = fbm(x * 2 + 5, y * 2, z * 2, 3);
-    const n = fbm(x * 4 + w * 2.2, y * 6 + w * 1.2, z * 4 - w * 2.2, 5);
-    const band = 0.06 * Math.cos(lat * RAD * 6); // 緯度ごとの雲の帯
-    const v = smooth(0.5, 0.7, n + band) * 255;
-    d[o] = d[o + 1] = d[o + 2] = v;
-    d[o + 3] = 255;
-  });
-  return toTexture(c);
-}
-
 // ---------- 地上（人目線） ----------
 /** 草地 */
-export function groundTexture(size = 512) {
+export function groundTexture(size = 384) {
   const c = canvas(size, size);
   const g = c.getContext('2d');
   const img = g.createImageData(size, size);

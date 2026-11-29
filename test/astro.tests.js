@@ -1,5 +1,5 @@
 // 天文計算のテスト。Node（test/run.mjs）とブラウザ（test/astro.html）の両方で使う
-import * as A from '../js/astro.js';
+import * as A from '../js/astro.js?v=0.4.0';
 
 export function runTests() {
   const results = [];
@@ -72,7 +72,7 @@ export function runTests() {
   near('1日後の同じ時刻は約1°西（約4分早く南中）', sDay.H, 0.986, 0.15);
   const sMonth = A.altAz(ra, 0, A.lst(t0 + 30), 35);
   truthy('1か月後の同じ時刻は約30°西', sMonth.H > 27 && sMonth.H < 33, `時角 ${fmt(sMonth.H)}`);
-  near('1年後（365日後）の同じ時刻はほぼ元にもどる', A.norm180(A.lst(t0 + 365) - A.lst(t0)), -0.24, 0.02);
+  near('1年後（365日後）の同じ時刻は元にもどる', A.norm180(A.lst(t0 + 365) - A.lst(t0)), 0, 0.001);
   near('北極星の高度＝緯度（東京）', A.altAz(0, 90, 123, 35).alt, 35, 0.001);
   near('北極星の高度＝緯度（ヤクーツク）', A.altAz(0, 90, 45, 62).alt, 62, 0.001);
   near('天の赤道上の星は真東からのぼる', A.sunriseSunset(35, 0).azRise, 90, 0.01);
@@ -97,8 +97,8 @@ export function runTests() {
   // --- 神目線の座標 ---
   const axis = A.earthAxis();
   near('地軸の傾き（Y との角度）', Math.acos(axis.y) * 180 / Math.PI, E, 0.001);
-  const tSummer = A.EQUINOX_T + A.YEAR_DAYS / 4; // 黄経90°
-  const tWinter = A.EQUINOX_T + (A.YEAR_DAYS * 3) / 4;
+  const tSummer = A.makeT(6, 21); // 黄経90°
+  const tWinter = A.makeT(12, 22);
   near('夏至：北極が太陽側に傾く', dot(axis, A.sunDirection(tSummer)), Math.sin(E * Math.PI / 180), 0.001);
   near('冬至：北極が太陽と反対側に傾く', dot(axis, A.sunDirection(tWinter)), -Math.sin(E * Math.PI / 180), 0.001);
   near('春分：地軸は太陽に対して横向き', dot(axis, A.sunDirection(A.EQUINOX_T)), 0, 0.001);
@@ -138,6 +138,40 @@ export function runTests() {
   // --- 光の当たり方 ---
   near('高度30°では同じ光が2倍の面積に広がる', A.insolation(30).areaRatio, 2, 0.001);
   near('真上からの光', A.insolation(90).intensity, 1, 1e-9);
+
+  // --- 日付ボタン（春分・夏至・秋分・冬至）で、教科書どおりの値になる ---
+  for (const [m, d, want, label] of [[3, 21, 0, '春分'], [6, 21, E, '夏至'], [9, 23, 0, '秋分'], [12, 22, -E, '冬至']]) {
+    for (const hour of [0, 6, 12, 23.9]) {
+      near(`${label}（${m}/${d} ${hour}時）の赤緯`, A.sunDecOfDay(A.makeT(m, d, hour)), want, 0.001);
+    }
+  }
+  near('秋分の東京の南中高度', A.culmination(35, A.sunDecOfDay(A.makeT(9, 23, 15))).alt, 55.0, 0.01);
+  near('秋分の東京の昼の長さ', A.dayLength(35, A.sunDecOfDay(A.makeT(9, 23, 3))), 12, 0.01);
+  near('春分6時の太陽は地平線上', A.sunAltAz(A.makeT(3, 21, 6), 35).alt, 0, 0.001);
+  {
+    // 1日の中で南中高度と昼の長さが変わらない
+    const a = A.sunDecOfDay(A.makeT(10, 10, 0.1)), b = A.sunDecOfDay(A.makeT(10, 10, 23.9));
+    near('赤緯は1日じゅう同じ', a - b, 0, 1e-12);
+  }
+  truthy('黄経は1年でなめらかに1周する', (() => {
+    let prev = A.sunLongitude(0), total = 0;
+    for (let T = 0.25; T <= 365; T += 0.25) {
+      const now = A.sunLongitude(T), step = A.norm180(now - prev);
+      if (step < 0 || step > 0.3) return false;
+      total += step; prev = now;
+    }
+    return Math.abs(total - 360) < 1e-6;
+  })());
+  // --- 北極 ---
+  truthy('北極の春分は一日中しずまない', A.sunriseSunset(90, 0).state === 'midnightSun');
+  // --- 時計と1時間送り ---
+  {
+    const t = A.splitT(A.roundToMinute(100 + (23 * 60 + 59.7) / 1440));
+    truthy('23:59:42 は翌日の 0:00 と表示', t.day === 101 && Math.round(t.minutes) === 0);
+  }
+  truthy('14:40 から1時間送りで 15:00', A.stepHour(880, 1) === 900);
+  truthy('14:40 から1時間もどしで 14:00', A.stepHour(880, -1) === 840);
+  truthy('15:00 から1時間送りで 16:00', A.stepHour(900, 1) === 960 && A.stepHour(900, -1) === 840);
 
   truthy('方位の名前', A.azName(180) === '南' && A.azName(135) === '南東' && A.azName(359) === '北');
 

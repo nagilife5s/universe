@@ -1,52 +1,66 @@
 // URL と状態の同期。問題は #q=06-2 だけ（答えは入れない）。
 // 自由操作は #mode=diurnal&date=12-22&t=14:00&place=tokyo&face=S&track=orion
-import { state, setState, subscribe, PLACES } from '../state.js';
-import { TRACKS } from '../data/stars.js';
-import { findProblem } from '../data/problems.js';
-import { openProblem } from './problem.js';
-import * as A from '../astro.js';
+import { state, setState, subscribe, PLACES } from '../state.js?v=0.4.0';
+import { TRACKS } from '../data/stars.js?v=0.4.0';
+import { findProblem } from '../data/problems.js?v=0.4.0';
+import { openProblem } from './problem.js?v=0.4.0';
+import * as A from '../astro.js?v=0.4.0';
 
-const MONTH_LEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-
-function buildHash() {
+export function buildHash() {
   if (state.problem) return '#q=' + state.problem;
-  const t = A.splitT(state.T);
+  const t = A.splitT(A.roundToMinute(state.T));
   const total = Math.round(t.minutes);
-  const hh = Math.floor(total / 60) % 24;
-  const mm = String(total % 60).padStart(2, '0');
-  const parts = ['mode=' + state.mode, 'date=' + t.month + '-' + t.date, 't=' + hh + ':' + mm, 'place=' + state.place, 'face=' + state.facing];
-  if (state.track !== 'none' && state.track !== 'marker') parts.push('track=' + state.track);
+  const parts = [
+    'mode=' + state.mode,
+    'date=' + t.month + '-' + t.date,
+    't=' + Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0'),
+    'place=' + state.place,
+    'face=' + state.facing,
+  ];
+  if (state.showStars && TRACKS[state.track] && state.track !== 'none') parts.push('track=' + state.track);
   return '#' + parts.join('&');
 }
 
-/** URL を読んで状態にする。おかしな値は無視して、今の値のままにする */
-export function applyHash(god) {
-  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+/** URL の文字列を、状態に入れる値にする。おかしな値は捨てる */
+export function parseHash(hash, nowT) {
+  const params = new URLSearchParams(String(hash).replace(/^#/, ''));
   const q = params.get('q');
-  if (q && findProblem(q)) return openProblem(q, god);
+  if (q && findProblem(q)) return { problem: q };
   const patch = {};
-  let month = null, date = null, minutes = null;
+  let day = null, minutes = null;
   const d = /^(\d{1,2})-(\d{1,2})$/.exec(params.get('date') || '');
   if (d) {
     const m = Number(d[1]), dd = Number(d[2]);
-    if (m >= 1 && m <= 12 && dd >= 1 && dd <= MONTH_LEN[m - 1]) { month = m; date = dd; }
+    if (m >= 1 && m <= 12 && dd >= 1 && dd <= A.MONTH_LEN[m - 1]) day = A.monthDayToDay(m, dd);
   }
   const t = /^(\d{1,2}):(\d{2})$/.exec(params.get('t') || '');
   if (t) {
     const h = Number(t[1]), mi = Number(t[2]);
     if (h >= 0 && h <= 23 && mi >= 0 && mi <= 59) minutes = h * 60 + mi;
   }
-  if (month !== null || minutes !== null) {
-    const now = A.splitT(state.T);
-    const day = month !== null ? A.monthDayToDay(month, date) : now.day;
-    patch.T = day + (minutes !== null ? minutes : now.minutes) / 1440;
+  if (day !== null || minutes !== null) {
+    const now = A.splitT(A.roundToMinute(nowT));
+    patch.T = (day !== null ? day : now.day) + (minutes !== null ? minutes : now.minutes) / 1440;
   }
   if (PLACES[params.get('place')]) patch.place = params.get('place');
   if (['S', 'E', 'N', 'W'].includes(params.get('face'))) patch.facing = params.get('face');
   const track = params.get('track');
-  if (track && TRACKS[track]) patch.track = track;
+  if (track && TRACKS[track] && track !== 'none') {
+    patch.track = track;
+    patch.showStars = true;
+  }
+  return patch;
+}
+
+/** URL を読んで状態にする */
+export function applyHash(god) {
+  const patch = parseHash(window.location.hash, state.T);
+  if (patch.problem) {
+    if (patch.problem !== state.problem) openProblem(patch.problem, god);
+    return;
+  }
+  if (state.problem) return; // 問題の途中は、URL で日時や場所を変えられない
   if (Object.keys(patch).length) setState(patch);
-  return false;
 }
 
 export function setupUrl(god) {

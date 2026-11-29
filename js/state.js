@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT } from './astro.js';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.4.0';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -9,7 +9,9 @@ export const PLACES = {
   sydney: { name: 'シドニー', lat: -34, lon: 151.2, label: 'シドニー（南緯34°）' },
 };
 
-export const NOTHING_HIDDEN = { human: false, numbers: false, labels: false, timeBands: false, clock: false, dirs: false };
+// 問題で「予想したら確かめる」を押すまで、かくせるもの
+export const HIDE_KEYS = ['human', 'numbers', 'labels', 'timeBands', 'clock', 'dirs', 'track', 'dayInfo'];
+export const NOTHING_HIDDEN = Object.fromEntries(HIDE_KEYS.map((k) => [k, false]));
 
 export const state = {
   mode: 'diurnal',
@@ -18,9 +20,10 @@ export const state = {
   facing: 'S',
   playing: false,
   speed: 60, // 1秒あたりに進む分
-  showStars: true,
-  track: 'none', // 星の通り道：none / orion / cassiopeia / dipper / polaris / marker
+  showStars: false,
+  track: 'none', // 星の通り道：none / orion / cassiopeia / dipper / polaris / crux / marker
   marker: null, // 注目する星 {ra（度）, dec, name}
+  ghost: null, // 問題を開いたときの星の位置 {az, alt, H}（確かめた後に、うすい印で残す）
   problem: null, // 問題のID
   revealed: false, // 「予想したら確かめる」を押したか
   timeLocked: false, // 問題で時刻を動かせない間 true
@@ -28,19 +31,31 @@ export const state = {
   big: false,
 };
 
+// 時刻が固定されている間は、どこから呼ばれてもこの3つは変えられない
+const LOCKED_KEYS = ['T', 'place', 'playing'];
+
 const listeners = new Set();
+let version = 0;
+
+/** 状態が変わるたびに増える番号（計算結果を使い回すため） */
+export function getVersion() {
+  return version;
+}
 
 export function getPlace() {
   return PLACES[state.place] || PLACES.tokyo;
 }
-export function getLat() {
-  return getPlace().lat;
-}
 
 export function setState(patch) {
-  Object.assign(state, patch);
-  if (state.T < 0 || state.T >= 365) state.T = ((state.T % 365) + 365) % 365;
-  for (const fn of listeners) fn(state, patch);
+  let p = patch;
+  if (state.timeLocked && !('timeLocked' in patch)) {
+    p = { ...patch };
+    for (const k of LOCKED_KEYS) delete p[k];
+  }
+  Object.assign(state, p);
+  if (state.T < 0 || state.T >= YEAR_DAYS) state.T = ((state.T % YEAR_DAYS) + YEAR_DAYS) % YEAR_DAYS;
+  version++;
+  for (const fn of listeners) fn(state, p);
 }
 
 export function subscribe(fn) {

@@ -13,39 +13,6 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * p;
 }`;
 
-/** 地球：昼の色・夜の街明かり・海の反射・朝夕の赤み・大気のふち */
-export function earthMaterial(map, aux) {
-  return new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, aux: { value: aux }, sunDir: { value: new THREE.Vector3(1, 0, 0) } },
-    vertexShader: WORLD_VERT,
-    fragmentShader: `
-uniform sampler2D map;
-uniform sampler2D aux;
-uniform vec3 sunDir;
-varying vec2 vUv;
-varying vec3 vN;
-varying vec3 vP;
-void main() {
-  vec3 N = normalize(vN);
-  vec3 V = normalize(cameraPosition - vP);
-  vec3 base = texture2D(map, vUv).rgb;
-  vec3 a = texture2D(aux, vUv).rgb;
-  float ndl = dot(N, sunDir);
-  float day = smoothstep(-0.10, 0.22, ndl);
-  vec3 lit = base * (0.12 + 1.45 * max(ndl, 0.0));
-  float spec = pow(max(dot(reflect(-sunDir, N), V), 0.0), 36.0) * a.r * 0.75;
-  lit += vec3(1.0, 0.95, 0.8) * spec;
-  vec3 night = base * 0.10 + vec3(0.02, 0.03, 0.07) + vec3(1.0, 0.78, 0.45) * a.g * 1.5;
-  vec3 col = mix(night, lit, day);
-  float tw = smoothstep(-0.14, 0.04, ndl) * (1.0 - smoothstep(0.04, 0.3, ndl));
-  col += vec3(1.0, 0.42, 0.18) * tw * 0.22;
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6);
-  col += vec3(0.32, 0.58, 1.0) * rim * (0.18 + 0.9 * day);
-  gl_FragColor = vec4(col, 1.0);
-}`,
-  });
-}
-
 /** 地球（シンプル版）：昼側が明るく、夜側が暗い */
 export function simpleEarthMaterial(map) {
   return new THREE.ShaderMaterial({
@@ -61,51 +28,6 @@ void main() {
   float light = 0.26 + 1.0 * smoothstep(-0.06, 0.9, ndl);
   gl_FragColor = vec4(texture2D(map, vUv).rgb * light, 1.0);
 }`,
-  });
-}
-
-/** 雲：昼側だけ白く見える */
-export function cloudMaterial(map) {
-  return new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, sunDir: { value: new THREE.Vector3(1, 0, 0) } },
-    vertexShader: WORLD_VERT,
-    fragmentShader: `
-uniform sampler2D map;
-uniform vec3 sunDir;
-varying vec2 vUv;
-varying vec3 vN;
-void main() {
-  float c = texture2D(map, vUv).r;
-  float ndl = dot(normalize(vN), sunDir);
-  float light = 0.06 + smoothstep(-0.15, 0.5, ndl);
-  vec3 col = mix(vec3(1.0, 0.6, 0.4), vec3(1.0), smoothstep(-0.05, 0.3, ndl)) * light;
-  gl_FragColor = vec4(col, c * 0.78);
-}`,
-    transparent: true,
-    depthWrite: false,
-  });
-}
-
-/** 大気：地球のまわりの青い光（太陽の側が明るい） */
-export function atmosphereMaterial() {
-  return new THREE.ShaderMaterial({
-    uniforms: { sunDir: { value: new THREE.Vector3(1, 0, 0) } },
-    vertexShader: WORLD_VERT,
-    fragmentShader: `
-uniform vec3 sunDir;
-varying vec3 vN;
-varying vec3 vP;
-void main() {
-  vec3 N = normalize(vN);
-  vec3 V = normalize(cameraPosition - vP);
-  float g = pow(clamp(-dot(N, V) / 0.45, 0.0, 1.0), 2.2); // 地球のふちで明るく、外へ向かって消える
-  float day = smoothstep(-0.35, 0.5, dot(N, sunDir));
-  gl_FragColor = vec4(vec3(0.3, 0.6, 1.0) * g * (0.15 + 1.1 * day), 1.0);
-}`,
-    side: THREE.BackSide,
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
   });
 }
 

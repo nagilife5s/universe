@@ -5,45 +5,53 @@ const THREE = window.THREE;
 export function createStage(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   renderer.autoClear = false;
-  renderer.setScissorTest(true);
   const views = [];
   const animators = new Set(); // 動いている間だけ毎フレーム呼ぶ関数（false を返したら終わり）
   let pending = false;
   let lastTime = 0;
+  let layoutDirty = true; // 大きさや並びが変わったときだけ、寸法をはかり直す
+  let canvasOK = false;
 
-  function fitCanvas() {
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+  function measure() {
+    layoutDirty = false;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-    if (!w || !h) return false;
-    renderer.setPixelRatio(ratio);
+    canvasOK = w > 0 && h > 0;
+    if (!canvasOK) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(w, h, false);
-    return true;
-  }
-
-  function draw() {
-    if (!fitCanvas()) return;
     const cr = canvas.getBoundingClientRect();
     for (const v of views) {
       const r = v.el.getBoundingClientRect();
-      const w = Math.round(r.width);
-      const h = Math.round(r.height);
-      if (w < 2 || h < 2) continue;
-      const x = Math.round(r.left - cr.left);
-      const y = Math.round(cr.bottom - r.bottom); // WebGL は下が0
-      renderer.setViewport(x, y, w, h);
-      renderer.setScissor(x, y, w, h);
-      renderer.setClearColor(v.background, 1);
-      renderer.clear();
-      if (v.camera.isPerspectiveCamera) {
+      v.rect = {
+        x: Math.round(r.left - cr.left),
+        y: Math.round(cr.bottom - r.bottom), // WebGL は下が0
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+      };
+      v.labels.setSize(v.rect.w, v.rect.h);
+      if (v.camera.isPerspectiveCamera && v.rect.w > 1 && v.rect.h > 1) {
         // 横幅が狭いときは視野を広げて、左右が切れないようにする
-        const aspect = w / h;
+        const aspect = v.rect.w / v.rect.h;
         const t = Math.tan((v.baseFov * Math.PI) / 360);
         v.camera.fov = aspect >= v.minAspect ? v.baseFov : (Math.atan((t * v.minAspect) / aspect) * 360) / Math.PI;
         v.camera.aspect = aspect;
         v.camera.updateProjectionMatrix();
       }
-      v.labels.setSize(w, h);
+    }
+  }
+
+  function draw() {
+    if (layoutDirty) measure();
+    if (!canvasOK) return;
+    renderer.setScissorTest(true); // コンテキストが失われて戻った後も、必ず有効にする
+    for (const v of views) {
+      const { x, y, w, h } = v.rect;
+      if (w < 2 || h < 2) continue;
+      renderer.setViewport(x, y, w, h);
+      renderer.setScissor(x, y, w, h);
+      renderer.setClearColor(v.background, 1);
+      renderer.clear();
       if (v.hidden) {
         v.labels.domElement.style.visibility = 'hidden';
         continue;
@@ -71,6 +79,10 @@ export function createStage(canvas) {
     pending = true;
     requestAnimationFrame(frame);
   }
+  function relayout() {
+    layoutDirty = true;
+    requestRender();
+  }
 
   function addView(el, { background = 0x0b1230 } = {}) {
     const labels = new THREE.CSS2DRenderer();
@@ -86,12 +98,15 @@ export function createStage(canvas) {
       baseFov: 40,
       minAspect: 1.25,
       beforeRender: null,
+      rect: { x: 0, y: 0, w: 0, h: 0 },
     };
     views.push(view);
+    observer.observe(el);
+    layoutDirty = true;
     return view;
   }
 
-  /** 動いている間だけ毎フレーム呼ばれる関数を足す */
+  /** 動いている間だけ毎フレーム呼ばれる関数を足す。返り値を呼ぶと止まる */
   function animate(fn) {
     animators.add(fn);
     lastTime = performance.now();
@@ -99,19 +114,20 @@ export function createStage(canvas) {
     return () => animators.delete(fn);
   }
 
-  new ResizeObserver(requestRender).observe(canvas.parentElement);
-  window.addEventListener('resize', requestRender);
+  const observer = new ResizeObserver(relayout);
+  observer.observe(canvas.parentElement);
+  window.addEventListener('resize', relayout); // 画面の倍率（devicePixelRatio）が変わったときもここに来る
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       lastTime = performance.now();
       requestRender();
     }
   });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(requestRender);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', requestRender);
+  canvas.addEventListener('webglcontextrestored', relayout);
 
-  return { renderer, addView, requestRender, animate, views };
+  return { renderer, addView, requestRender, relayout, animate, views };
 }
 
 /** 3D の中に置く文字ラベル（HTML なので、距離に関係なく同じ大きさで読める） */

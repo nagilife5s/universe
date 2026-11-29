@@ -1,11 +1,12 @@
-import { createStage } from './renderer.js';
-import { createGodView } from './views/god.js';
-import { createHumanView } from './views/human.js';
-import { state, setState, subscribe } from './state.js';
-import { setupControls } from './ui/controls.js';
-import { setupProblems } from './ui/problem.js';
-import { setupUrl, applyHash } from './ui/url.js';
-import { monthDayToDay } from './astro.js';
+import { createStage } from './renderer.js?v=0.4.0';
+import { createGodView } from './views/god.js?v=0.4.0';
+import { createHumanView } from './views/human.js?v=0.4.0';
+import { state, setState, subscribe } from './state.js?v=0.4.0';
+import { derive } from './derive.js?v=0.4.0';
+import { setupControls } from './ui/controls.js?v=0.4.0';
+import { setupProblems } from './ui/problem.js?v=0.4.0';
+import { setupUrl, applyHash } from './ui/url.js?v=0.4.0';
+import { monthDayToDay } from './astro.js?v=0.4.0';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;
@@ -37,19 +38,23 @@ function start() {
   const human = createHumanView(stage, document.getElementById('human'));
 
   const update = () => {
-    god.update(state);
-    human.update(state);
+    const d = derive(); // 計算は1回だけ。2つのビューと数値パネルで同じ値を使う
+    god.update(state, d);
+    human.update(state, d);
     stage.requestRender();
   };
   subscribe(update);
-  setupControls({ stage, god });
-  setupProblems({ god });
-  god.jump('earth', state.T, false);
   update();
+  god.jump('earth', false);
+  setupControls({ stage, god });
+  setupProblems({ god, stage });
   applyHash(god); // URL に状態や問題があれば、それを開く
   setupUrl(god);
 
-  window.universe = { stage, god, human, state, setState }; // 確認用
+  // 確認用（URL に ?debug を付けたときだけ）
+  if (new URLSearchParams(window.location.search).has('debug')) {
+    window.universe = { stage, god, human, state, setState, derive };
+  }
 }
 
 try {

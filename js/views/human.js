@@ -1,14 +1,12 @@
 // 人目線（地上から見る）：透明半球を外から見る。地球は止まっていると約束して、太陽が動く
-import { makeLabel } from '../renderer.js';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js';
-import { skyMaterial } from '../objects/materials.js';
-import * as A from '../astro.js';
-import { getPlace } from '../state.js';
-import { YOU_COLOR } from './god.js';
-import { createDomeStars } from '../objects/sky.js';
+import { makeLabel } from '../renderer.js?v=0.4.0';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.4.0';
+import { skyMaterial } from '../objects/materials.js?v=0.4.0';
+import * as A from '../astro.js?v=0.4.0';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.4.0';
+import { createDomeStars } from '../objects/sky.js?v=0.4.0';
 
 const THREE = window.THREE;
-export const DOME_R = 40;
 const RAD = Math.PI / 180;
 
 // 方位・高度 → 半球の上の位置。北 = +z、南 = −z、東 = −x、西 = +x
@@ -36,12 +34,15 @@ export function createHumanView(stage, el) {
 
   const skyMat = skyMaterial();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), skyMat);
+  dome.renderOrder = -2; // 空を先に描く（星や太陽の光が、空の色で暗くならないように）
   scene.add(dome);
   // 手前の半分はうすく描く（中が見えるように。夕焼けは手前側でも分かる）
   const skyFront = skyMat.clone();
   skyFront.side = THREE.FrontSide;
   skyFront.uniforms.alpha.value = 0.22;
-  scene.add(new THREE.Mesh(dome.geometry, skyFront));
+  const domeFront = new THREE.Mesh(dome.geometry, skyFront);
+  domeFront.renderOrder = -1;
+  scene.add(domeFront);
   // 地平線の景色（山・木・家）
   const scenery = new THREE.Mesh(
     new THREE.CylinderGeometry(DOME_R * 0.985, DOME_R * 0.985, 3.4, 96, 1, true),
@@ -115,7 +116,7 @@ export function createHumanView(stage, el) {
   const marksOn = { rise: false, noon: false, set: false };
 
   function rebuildPath(lat, dec) {
-    const key = `${lat.toFixed(2)}|${dec.toFixed(2)}`;
+    const key = lat.toFixed(2) + '|' + dec.toFixed(3);
     if (key === pathKey) return;
     pathKey = key;
     if (pathMesh) {
@@ -133,8 +134,8 @@ export function createHumanView(stage, el) {
     pathMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(32, pts.length * 2), 0.45, 6, closed), pathMat);
     scene.add(pathMesh);
     if (rs.state === 'normal') {
-      marks.rise.position.copy(domePoint(rs.azRise, 0, DOME_R + 1)).setY(-3);
-      marks.set.position.copy(domePoint(rs.azSet, 0, DOME_R + 1)).setY(-3);
+      marks.rise.position.copy(domePoint(rs.azRise, 0, DOME_R + 1)).setY(-5.5);
+      marks.set.position.copy(domePoint(rs.azSet, 0, DOME_R + 1)).setY(-5.5);
       marksOn.rise = marksOn.set = true;
     }
     const c = A.culmination(lat, dec);
@@ -156,7 +157,7 @@ export function createHumanView(stage, el) {
   function placeCamera() {
     const a = camAngle * RAD;
     camera.position.set(Math.sin(a) * 124, 62, Math.cos(a) * 124);
-    camera.lookAt(0, 7, 0);
+    camera.lookAt(0, 5, 0);
   }
   placeCamera();
   let turning = null;
@@ -189,14 +190,21 @@ export function createHumanView(stage, el) {
   // ---------- 状態 → 画面 ----------
   const bgDay = new THREE.Color(0x101c44);
   const bgNight = new THREE.Color(0x060a1c);
+  const bgTmp = new THREE.Color();
   let lastFacing = null;
 
-  function update(state) {
-    const place = getPlace();
-    const lat = place.lat;
-    const lambda = A.sunLongitude(state.T);
-    const dec = A.sunDec(lambda);
-    const p = A.sunAltAz(state.T, lat);
+  let lastPole = null;
+  function update(state, d) {
+    const place = d.place;
+    const lat = d.lat;
+    const dec = d.dec;
+    const p = d.sun;
+    // 北極（南極）では、どちらを向いても南（北）
+    const pole = d.atPole ? (lat > 0 ? '南' : '北') : null;
+    if (pole !== lastPole) {
+      lastPole = pole;
+      for (const key in dirs) dirs[key].element.textContent = pole || FACING_NAME[key];
+    }
 
     if (state.facing !== lastFacing) {
       face(state.facing, lastFacing !== null);
@@ -209,24 +217,24 @@ export function createHumanView(stage, el) {
     if (up) sun.position.copy(domePoint(p.az, Math.max(0, p.alt)));
 
     // 空・地面・太陽の色（昼は明るく、朝夕は赤く、夜は暗く）
-    const k = Math.max(0, Math.min(1, (p.alt + 6) / 18));
+    const k = d.dayK;
     skyMat.uniforms.sunDir.value.copy(domePoint(p.az, p.alt, 1));
     skyFront.uniforms.sunDir.value.copy(skyMat.uniforms.sunDir.value);
     const low = Math.max(0, Math.min(1, 1 - p.alt / 18)); // 太陽が低いほど赤い
-    ground.material.color.setRGB(0.3 + 0.7 * k, 0.3 + 0.7 * k - 0.1 * low * k, 0.36 + 0.64 * k - 0.22 * low * k);
+    ground.material.color.setRGB(0.42 + 0.58 * k, 0.42 + 0.58 * k - 0.1 * low * k, 0.5 + 0.5 * k - 0.22 * low * k);
     scenery.material.color.copy(ground.material.color);
     sun.material.color.setRGB(1, 0.86 - 0.3 * low, 0.5 - 0.35 * low);
     glow.material.color.setRGB(1, 1 - 0.3 * low, 1 - 0.55 * low);
-    view.background = bgNight.clone().lerp(bgDay, k).getHex();
-    stars.update(state, lat, 1 - k);
+    view.background = bgTmp.copy(bgNight).lerp(bgDay, k).getHex();
+    stars.update(state, d);
     // 星の通り道を出しているときは、太陽の印を消して見やすくする
-    const sunMarks = !state.hidden.labels && state.track === 'none';
+    const sunMarks = !state.hidden.labels && !d.tracked;
     for (const m in marks) marks[m].visible = marksOn[m] && sunMarks;
     view.hidden = state.hidden.human;
-    zenith.visible = A.culmination(lat, dec).alt < 72; // 南中の印と重なるときは消す
+    zenith.visible = d.culm.alt < 72 || !!d.tracked; // 南中の印と重なるときは消す
 
     // 高度の線
-    const showAngle = up && p.alt > 1 && !state.hidden.numbers;
+    const showAngle = up && p.alt > 1 && !state.hidden.numbers && !d.tracked;
     altLine.visible = altLabel.visible = showAngle;
     if (showAngle) {
       const pos = altGeo.attributes.position;
@@ -237,11 +245,11 @@ export function createHumanView(stage, el) {
       pos.setXYZ(2, f.x, 0.2, f.z);
       pos.needsUpdate = true;
       altLabel.position.copy(domePoint(p.az, p.alt / 2, DOME_R * 0.42));
-      altLabel.element.textContent = `高度 ${p.alt.toFixed(1)}°`;
+      altLabel.element.textContent = '高度 ' + p.alt.toFixed(1) + '°';
     }
     const showLabels = !state.hidden.labels;
     sunLabel.visible = showLabels && up;
-    youLabel.element.textContent = `あなた（${place.name}）`;
+    youLabel.element.textContent = 'あなた（' + place.name + '）';
   }
 
   return { view, update };

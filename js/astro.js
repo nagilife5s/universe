@@ -1,7 +1,9 @@
 // Universe 天文計算（画面のことは何も知らない純粋な計算）
 //
 // 授業用の単純化（要件.md）:
-//   - 地球の軌道は円。1年 = 365.2422日。うるう年なし
+//   - 1年 = 365日（うるう年なし）。春分 3/21・夏至 6/21・秋分 9/23・冬至 12/22 の正午に、
+//     太陽の黄経がちょうど 0°・90°・180°・270° になるようにする（教科書の日付と数値に合わせる）
+//   - 太陽の赤緯（南中高度・昼の長さ）は、その日の正午の値を1日じゅう使う
 //   - 太陽は毎日、その場所の正午に南中する（均時差・経度の差は入れない）
 //   - 大気差なし
 //
@@ -13,8 +15,11 @@
 //   → Y の上（北）から見ると、λ が増える向きは反時計回り（地球の公転と同じ）
 
 export const OBLIQUITY = 23.44;   // 地軸の傾き
-export const YEAR_DAYS = 365.2422;
+export const YEAR_DAYS = 365;
 export const EQUINOX_T = 79.5;    // 春分（3月21日の正午）を黄経0°とする
+// 二分二至の正午（通し時間）と、そのときの黄経
+const SEASON_T = [79.5, 171.5, 265.5, 355.5, 79.5 + 365];
+const SEASON_LON = [0, 90, 180, 270, 360];
 
 const RAD = Math.PI / 180;
 const sin = (d) => Math.sin(d * RAD);
@@ -36,6 +41,7 @@ export function norm180(d) {
 // ---------- 日付と時刻 ----------
 
 const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+export const MONTH_LEN = MONTH_DAYS;
 
 /** 月・日 → 年の通し日（1月1日 = 0） */
 export function monthDayToDay(month, date) {
@@ -71,7 +77,31 @@ export function makeT(month, date, hours = 12) {
 
 /** 太陽の黄経（春分 = 0°、夏至 = 90°、秋分 = 180°、冬至 = 270°） */
 export function sunLongitude(T) {
-  return norm360((360 * (T - EQUINOX_T)) / YEAR_DAYS);
+  let t = ((T % YEAR_DAYS) + YEAR_DAYS) % YEAR_DAYS;
+  if (t < SEASON_T[0]) t += YEAR_DAYS;
+  for (let i = 0; i < 4; i++) {
+    if (t <= SEASON_T[i + 1]) {
+      const k = (t - SEASON_T[i]) / (SEASON_T[i + 1] - SEASON_T[i]);
+      return norm360(SEASON_LON[i] + k * 90);
+    }
+  }
+  return 0;
+}
+
+/** その日の太陽の赤緯（正午の値。1日じゅう同じ値を使う） */
+export function sunDecOfDay(T) {
+  return sunDec(sunLongitude(Math.floor(T) + 0.5));
+}
+
+/** 通し時間を「分」に丸める（23:59:40 を 24:00 と表示しないため） */
+export function roundToMinute(T) {
+  return Math.round(T * 1440) / 1440;
+}
+
+/** 1時間送り：進むときは次の正時へ、もどるときは前の正時へ（分で返す） */
+export function stepHour(minutes, dir) {
+  const m = Math.round(minutes);
+  return dir > 0 ? Math.floor(m / 60) * 60 + 60 : Math.ceil(m / 60) * 60 - 60;
 }
 
 /** 黄経 → 赤緯（太陽） */
@@ -112,8 +142,7 @@ export function altAz(ra, dec, lstDeg, lat) {
 
 /** ある時刻の太陽の高度・方位 */
 export function sunAltAz(T, lat) {
-  const lambda = sunLongitude(T);
-  return altAz(sunRA(lambda), sunDec(lambda), lst(T), lat);
+  return altAz(0, sunDecOfDay(T), hourAngleSun(T), lat); // 赤経0・恒星時 H → 時角 H
 }
 
 /**
@@ -138,7 +167,7 @@ export function sunriseSunset(lat, dec) {
   const numer = -sin(lat) * sin(dec);
   let x; // cos(H0)
   if (Math.abs(denom) < 1e-12) {
-    x = numer > 1e-12 ? 2 : numer < -1e-12 ? -2 : 0;
+    x = numer > 1e-12 ? 2 : -2; // 極：太陽が地平線の上（ちょうど地平線も含む）なら一日中しずまない
   } else {
     x = numer / denom;
   }

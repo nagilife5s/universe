@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.3.0">
+<link rel="stylesheet" href="css/app.css?v=0.4.0">
 </head>
 <body>
 <header id="header">
@@ -15,17 +15,21 @@
     <button class="tab" disabled title="準備中">季節の変化</button>
     <button class="tab" disabled title="準備中">月</button>
     <button class="tab" disabled title="準備中">金星</button>
+    <span class="soon">点線は準備中</span>
   </nav>
+  <div id="clock">
+    <span id="clock-date"></span><span id="clock-time"></span>
+    <span id="clock-hidden">？月？日　？：？？</span>
+  </div>
   <select id="problem" class="chip" aria-label="問題を選ぶ"></select>
-  <div id="clock" aria-live="polite"><span id="clock-date"></span><span id="clock-time"></span></div>
-  <button id="btn-big" class="chip" aria-pressed="false" title="電子黒板用に文字とボタンを大きくする">⛶ 大きく</button>
+  <button id="btn-big" class="chip" aria-pressed="false" title="電子黒板用に文字とボタンを大きくする">大きく</button>
 </header>
 
 <div id="problem-bar">
   <b id="problem-id"></b>
   <span id="problem-text"></span>
+  <button class="chip play" id="btn-step" hidden></button>
   <button class="chip play" id="btn-reveal">予想したら確かめる ▶</button>
-  <span id="problem-done" hidden></span>
   <button class="chip" id="btn-quit">やめる ✕</button>
 </div>
 
@@ -33,19 +37,23 @@
   <canvas id="canvas"></canvas>
   <section id="god" class="view" aria-label="神目線">
     <div class="view-title god"><b>神目線</b><small>宇宙から見る（地球が動く）</small></div>
+    <div class="view-note">※ 大きさ・距離は実際と違います。星はこの画面よりずっと遠くにあります</div>
     <div class="view-buttons">
-      <button class="chip" data-cam="top">⬆ 真上から</button>
-      <button class="chip on" data-cam="earth">🌍 地球に寄る</button>
-      <button class="chip" data-cam="all">🔭 全体を見る</button>
+      <button class="chip" data-cam="top" aria-pressed="false">真上から</button>
+      <span class="sep"></span>
+      <button class="chip on" data-cam="earth">地球に寄る</button>
+      <button class="chip" data-cam="all">全体を見る</button>
     </div>
   </section>
   <section id="human" class="view" aria-label="人目線">
     <div class="view-title human"><b>人目線</b><small>地上から見る（地球は止まっていると約束）</small></div>
     <div class="view-tools">
-      <button class="chip on" id="btn-stars">★ 星座</button>
+      <button class="chip" id="btn-stars">★ 星座</button>
       <select id="track" class="chip" aria-label="星の通り道"></select>
     </div>
-    <div id="cover">
+    <div class="view-note" id="day-star-note" hidden>昼は空が明るくて見えないが、星はある</div>
+    <div id="cover" hidden>
+      <div class="cover-mark">？</div>
       <p><b>人目線はかくれています</b></p>
       <p>神目線を見て、プリントに予想を書こう</p>
       <button class="chip play" id="btn-reveal-cover">予想したら確かめる ▶</button>
@@ -68,29 +76,31 @@
       <button class="chip" data-date="6-21">夏至</button>
       <button class="chip" data-date="9-23">秋分</button>
       <button class="chip" data-date="12-22">冬至</button>
-      <button class="chip icon" data-shift="-1" title="1か月前">◀</button>
-      <button class="chip icon" data-shift="1" title="1か月後">▶</button>
+      <button class="chip icon" data-shift="-1" title="1か月前" aria-label="1か月前">◀</button>
+      <button class="chip icon" data-shift="1" title="1か月後" aria-label="1か月後">▶</button>
     </div>
     <div class="group" id="place-wrap">
       <span class="hint">観測地</span>
-      <select id="place" class="chip"></select>
+      <select id="place" class="chip" aria-label="観測地"></select>
     </div>
     <div class="group numbers" id="numbers">
-      <div class="num"><span>南中高度</span><b id="n-culm">–</b></div>
+      <div class="num"><span id="l-culm">南中高度</span><b id="n-culm">–</b></div>
       <div class="num"><span id="l-alt">太陽の高度</span><b id="n-alt">–</b></div>
       <div class="num"><span id="l-az">太陽の方位</span><b id="n-az">–</b></div>
       <div class="num"><span id="l-day">昼の長さ</span><b id="n-day">–</b></div>
     </div>
   </div>
   <div class="row">
-    <div class="group">
+    <div class="group" id="transport">
       <button class="chip icon" id="btn-back" title="1時間もどす">◀ 1時間</button>
       <button class="chip play" id="btn-play">▶ 再生</button>
       <button class="chip icon" id="btn-fwd" title="1時間すすめる">1時間 ▶</button>
+      <div id="first-hint">まずは「▶ 再生」を押してみよう</div>
     </div>
     <div id="time-wrap">
       <input id="time" type="range" min="0" max="1435" step="5" aria-label="時刻">
       <div id="ticks"></div>
+      <div id="lock-note">予想してからボタンを押すと、時刻を動かせます</div>
     </div>
     <div class="group" id="speeds">
       <span class="hint">速さ</span>
@@ -100,8 +110,8 @@
     </div>
   </div>
   <div class="foot">
-    <span>※ 大きさ・距離は実際と違います　※ 授業用に、太陽は正午に南中するとしています</span>
-    <span id="version">v0.3.0</span>
+    <span>※ 授業用に、太陽は正午に南中するとしています</span>
+    <span id="version">v0.4.0</span>
   </div>
 </footer>
 
@@ -110,9 +120,9 @@
   <p id="fatal-detail"></p>
 </div>
 
-<script src="vendor/three.min.js"></script>
-<script src="vendor/OrbitControls.js"></script>
-<script src="vendor/CSS2DRenderer.js"></script>
-<script type="module" src="js/main.js?v=0.3.0"></script>
+<script src="vendor/three.min.js?v=0.4.0"></script>
+<script src="vendor/OrbitControls.js?v=0.4.0"></script>
+<script src="vendor/CSS2DRenderer.js?v=0.4.0"></script>
+<script type="module" src="js/main.js?v=0.4.0"></script>
 </body>
 </html>
