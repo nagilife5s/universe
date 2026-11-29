@@ -1,20 +1,20 @@
-import { createStage } from './renderer.js?v=0.8.7';
-import { createGodView } from './views/god.js?v=0.8.7';
-import { createHumanView } from './views/human.js?v=0.8.7';
-import { state, setState, subscribe, getPlace, MODES, MODE_CAM } from './state.js?v=0.8.7';
-import { derive } from './derive.js?v=0.8.7';
-import { setupControls } from './ui/controls.js?v=0.8.7';
-import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.8.7';
-import { setupInset } from './ui/inset.js?v=0.8.7';
-import { registry } from './modes/kit.js?v=0.8.7';
-import { setupUrl, applyHash } from './ui/url.js?v=0.8.7';
-import { monthDayToDay } from './astro.js?v=0.8.7';
-import { createScaleView } from './views/scale.js?v=0.8.7';
-import { setupScaleUI } from './ui/scale-ui.js?v=0.8.7';
-import { createAnnualMode } from './modes/annual.js?v=0.8.7';
-import { createSeasonMode } from './modes/season.js?v=0.8.7';
-import { createMoonMode } from './modes/moon.js?v=0.8.7';
-import { createVenusMode } from './modes/venus.js?v=0.8.7';
+import { createStage } from './renderer.js?v=0.8.8';
+import { createGodView } from './views/god.js?v=0.8.8';
+import { createHumanView } from './views/human.js?v=0.8.8';
+import { state, setState, subscribe, getPlace, MODES, MODE_CAM } from './state.js?v=0.8.8';
+import { derive } from './derive.js?v=0.8.8';
+import { setupControls } from './ui/controls.js?v=0.8.8';
+import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.8.8';
+import { setupInset } from './ui/inset.js?v=0.8.8';
+import { registry } from './modes/kit.js?v=0.8.8';
+import { setupUrl, applyHash } from './ui/url.js?v=0.8.8';
+import { monthDayToDay } from './astro.js?v=0.8.8';
+import { createScaleView } from './views/scale.js?v=0.8.8';
+import { setupScaleUI } from './ui/scale-ui.js?v=0.8.8';
+import { createAnnualMode } from './modes/annual.js?v=0.8.8';
+import { createSeasonMode } from './modes/season.js?v=0.8.8';
+import { createMoonMode } from './modes/moon.js?v=0.8.8';
+import { createVenusMode } from './modes/venus.js?v=0.8.8';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;

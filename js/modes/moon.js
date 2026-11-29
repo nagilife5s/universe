@@ -1,10 +1,10 @@
 // 月のモード：月の位置と満ち欠け。日食・月食（月の通り道の傾き）
-import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.8.7';
-import { plainTexture } from '../objects/textures.js?v=0.8.7';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.8.7';
-import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.8.7';
-import { state, setState, getPlace } from '../state.js?v=0.8.7';
-import * as A from '../astro.js?v=0.8.7';
+import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.8.8';
+import { plainTexture } from '../objects/textures.js?v=0.8.8';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.8.8';
+import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.8.8';
+import { state, setState, getPlace } from '../state.js?v=0.8.8';
+import * as A from '../astro.js?v=0.8.8';
 
 const THREE = window.THREE;
 const MOON_ORBIT = 13; // 神目線での月の通り道の半径（実際よりずっと近くにかいている）
@@ -151,6 +151,8 @@ export function createMoonMode({ god, human }) {
       phaseTex.needsUpdate = true;
     }
     const up = p.alt > 0;
+    // 日食のあいだ、空が暗くなる（月がかくれている問題の間は、ヒントになるので暗くしない）
+    human.setDim(kind === 'solar' && moonOn && d.sun.alt > 0 ? 0.85 : 0);
     human.setTarget('月', p.az, p.alt); // 画面の外にあるとき「月は上 ↑」を出す
     hMoon.visible = up;
     hLabel.visible = up && labelsOn;

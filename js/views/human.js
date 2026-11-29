@@ -1,14 +1,14 @@
 // 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つ：
 //   sky  … 空を見上げる（標準）。半球の中心にいる「あなた」の目の位置から空を見る
 //   dome … 透明半球で見る。教科書の透明半球の図のように、半球を外から見る
-import { makeLabel, setText } from '../renderer.js?v=0.8.7';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.8.7';
-import { skyMaterial } from '../objects/materials.js?v=0.8.7';
-import * as A from '../astro.js?v=0.8.7';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.8.7';
-import { createDomeStars } from '../objects/sky.js?v=0.8.7';
-import { state as appState, setState } from '../state.js?v=0.8.7';
-import * as L from './look.js?v=0.8.7';
+import { makeLabel, setText } from '../renderer.js?v=0.8.8';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.8.8';
+import { skyMaterial } from '../objects/materials.js?v=0.8.8';
+import * as A from '../astro.js?v=0.8.8';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.8.8';
+import { createDomeStars } from '../objects/sky.js?v=0.8.8';
+import { state as appState, setState } from '../state.js?v=0.8.8';
+import * as L from './look.js?v=0.8.8';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -425,7 +425,8 @@ export function createHumanView(stage, el) {
     skyFront.uniforms.sunDir.value.copy(skyMat.uniforms.sunDir.value);
     const low = Math.max(0, Math.min(1, 1 - p.alt / 18)); // 太陽が低いほど赤い
     ground.material.color.setRGB(0.42 + 0.58 * k, 0.42 + 0.58 * k - 0.1 * low * k, 0.5 + 0.5 * k - 0.22 * low * k);
-    scenery.material.color.copy(ground.material.color);
+    baseGround.copy(ground.material.color);
+    setDim(0);
     sun.material.color.setRGB(1, 0.86 - 0.3 * low, 0.5 - 0.35 * low);
     glow.material.color.setRGB(1, 1 - 0.3 * low, 1 - 0.55 * low);
     view.background = bgTmp.copy(bgNight).lerp(bgDay, k).getHex();
@@ -475,8 +476,17 @@ export function createHumanView(stage, el) {
     else if (sunMode && !d.tracked && p.alt > 0) target = { name: '太陽', az: p.az, alt: p.alt };
   }
 
+  /** 日食で空と地面を暗くする（0 = ふつう、1 = いちばん暗い）。update のたびに 0 にもどるので、月のモードが毎回入れる */
+  let baseGround = new THREE.Color();
+  function setDim(k) {
+    skyMat.uniforms.dim.value = skyFront.uniforms.dim.value = k;
+    ground.material.color.copy(baseGround).multiplyScalar(1 - 0.72 * k);
+    scenery.material.color.copy(ground.material.color);
+    stage.requestRender();
+  }
+
   const api = {
-    view, scene, update, domePoint, labelPoint, level,
+    view, scene, update, domePoint, labelPoint, level, setDim,
     /** 中から見ているか */
     isInside: () => inside,
     /** 印の大きさの倍率（中から見るときは小さく） */

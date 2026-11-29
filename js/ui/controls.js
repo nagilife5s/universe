@@ -1,10 +1,10 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES } from '../state.js?v=0.8.7';
-import { derive } from '../derive.js?v=0.8.7';
-import { TRACKS } from '../data/stars.js?v=0.8.7';
-import * as A from '../astro.js?v=0.8.7';
-import { registry } from '../modes/kit.js?v=0.8.7';
-import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.8.7';
+import { state, setState, subscribe, PLACES } from '../state.js?v=0.8.8';
+import { derive } from '../derive.js?v=0.8.8';
+import { TRACKS } from '../data/stars.js?v=0.8.8';
+import * as A from '../astro.js?v=0.8.8';
+import { registry } from '../modes/kit.js?v=0.8.8';
+import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.8.8';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];

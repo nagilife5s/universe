@@ -1,18 +1,18 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.8.7';
-import { PROBLEMS } from '../js/data/problems.js?v=0.8.7';
-import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.8.7';
-import { derive, getTracked } from '../js/derive.js?v=0.8.7';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.8.7';
-import * as A from '../js/astro.js?v=0.8.7';
-import * as C from '../js/data/cosmos.js?v=0.8.7';
-import { insetPlan } from '../js/ui/inset.js?v=0.8.7';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.8.7';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.8.7';
-import { stepTarget, stepLabel } from '../js/ui/problem.js?v=0.8.7';
-import { MODE_CAM, NOTHING_HIDDEN } from '../js/state.js?v=0.8.7';
-import * as L from '../js/views/look.js?v=0.8.7';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.8.7';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.8.8';
+import { PROBLEMS } from '../js/data/problems.js?v=0.8.8';
+import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.8.8';
+import { derive, getTracked } from '../js/derive.js?v=0.8.8';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.8.8';
+import * as A from '../js/astro.js?v=0.8.8';
+import * as C from '../js/data/cosmos.js?v=0.8.8';
+import { insetPlan } from '../js/ui/inset.js?v=0.8.8';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.8.8';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.8.8';
+import { stepTarget, stepLabel } from '../js/ui/problem.js?v=0.8.8';
+import { MODE_CAM, NOTHING_HIDDEN } from '../js/state.js?v=0.8.8';
+import * as L from '../js/views/look.js?v=0.8.8';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.8.8';
 
 export function runAppTests() {
   const results = [];
