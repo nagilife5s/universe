@@ -1,10 +1,11 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES } from '../js/state.js?v=0.4.0';
-import { PROBLEMS } from '../js/data/problems.js?v=0.4.0';
-import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.4.0';
-import { derive, getTracked } from '../js/derive.js?v=0.4.0';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.4.0';
-import * as A from '../js/astro.js?v=0.4.0';
+import { state, setState, HIDE_KEYS, PLACES } from '../js/state.js?v=0.5.0';
+import { PROBLEMS } from '../js/data/problems.js?v=0.5.0';
+import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.5.0';
+import { derive, getTracked } from '../js/derive.js?v=0.5.0';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.5.0';
+import * as A from '../js/astro.js?v=0.5.0';
+import * as C from '../js/data/cosmos.js?v=0.5.0';
 
 export function runAppTests() {
   const results = [];
@@ -77,6 +78,26 @@ export function runAppTests() {
   setState({ problem: '06-2' });
   ok('問題中の URL は問題のIDだけ（答えを入れない）', buildHash() === '#q=06-2');
   setState({ problem: null });
+
+  // --- 宇宙の広さ ---
+  ok('距離の書き方：km', C.formatDistance(384400) === '約 38万 km', C.formatDistance(384400));
+  ok('距離の書き方：天文単位', C.formatDistance(30 * C.KM_PER_AU) === '約 30 天文単位', C.formatDistance(30 * C.KM_PER_AU));
+  ok('距離の書き方：光年', C.formatDistance(4.3 * C.KM_PER_LY) === '約 4.3 光年', C.formatDistance(4.3 * C.KM_PER_LY));
+  ok('距離の書き方：10万光年', C.formatDistance(1e5 * C.KM_PER_LY) === '約 10万 光年', C.formatDistance(1e5 * C.KM_PER_LY));
+  ok('距離の書き方：465億光年', C.formatDistance(4.65e10 * C.KM_PER_LY) === '約 470億 光年', C.formatDistance(4.65e10 * C.KM_PER_LY));
+  ok('光で月まで 1.3秒', C.formatLightTime(384400) === '1.3 秒', C.formatLightTime(384400));
+  ok('光で太陽まで 8.3分', C.formatLightTime(C.KM_PER_AU) === '8.3 分', C.formatLightTime(C.KM_PER_AU));
+  ok('光で1光年は1年', C.formatLightTime(C.KM_PER_LY) === '1 年', C.formatLightTime(C.KM_PER_LY));
+  ok('行き先は近い順にならび、範囲の中にある',
+    C.STOPS.every((s, i) => s.z >= C.Z_MIN && s.z <= C.Z_MAX && (i === 0 || s.z > C.STOPS[i - 1].z)));
+  ok('どの広さにも説明がある', [C.Z_MIN, 6, 10, 14, 18, 22, C.Z_MAX].every((z) => !!C.captionFor(z)));
+  ok('距離のある星は、星のデータにもある', Object.keys(C.STAR_DIST).every((k) => !!STARS[k]),
+    Object.keys(C.STAR_DIST).filter((k) => !STARS[k]).join(','));
+  ok('宇宙の広さの URL', parseHash('#mode=scale&z=18', 0).mode === 'scale' && parseHash('#mode=scale&z=18', 0).z === 18
+    && parseHash('#mode=scale&z=99', 0).z === C.Z_MAX && !parseHash('#mode=xxx', 0).mode);
+  setState({ mode: 'scale', z: 9.8 });
+  ok('宇宙の広さの URL を作る', buildHash() === '#mode=scale&z=9.80', buildHash());
+  setState({ mode: 'diurnal' });
 
   return results;
 }

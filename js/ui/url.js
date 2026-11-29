@@ -1,13 +1,15 @@
 // URL と状態の同期。問題は #q=06-2 だけ（答えは入れない）。
 // 自由操作は #mode=diurnal&date=12-22&t=14:00&place=tokyo&face=S&track=orion
-import { state, setState, subscribe, PLACES } from '../state.js?v=0.4.0';
-import { TRACKS } from '../data/stars.js?v=0.4.0';
-import { findProblem } from '../data/problems.js?v=0.4.0';
-import { openProblem } from './problem.js?v=0.4.0';
-import * as A from '../astro.js?v=0.4.0';
+import { state, setState, subscribe, PLACES, MODES } from '../state.js?v=0.5.0';
+import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.5.0';
+import { TRACKS } from '../data/stars.js?v=0.5.0';
+import { findProblem } from '../data/problems.js?v=0.5.0';
+import { openProblem } from './problem.js?v=0.5.0';
+import * as A from '../astro.js?v=0.5.0';
 
 export function buildHash() {
   if (state.problem) return '#q=' + state.problem;
+  if (state.mode === 'scale') return '#mode=scale&z=' + state.z.toFixed(2);
   const t = A.splitT(A.roundToMinute(state.T));
   const total = Math.round(t.minutes);
   const parts = [
@@ -27,6 +29,9 @@ export function parseHash(hash, nowT) {
   const q = params.get('q');
   if (q && findProblem(q)) return { problem: q };
   const patch = {};
+  if (MODES.includes(params.get('mode'))) patch.mode = params.get('mode');
+  const z = Number(params.get('z'));
+  if (params.get('z') !== null && Number.isFinite(z)) patch.z = Math.max(Z_MIN, Math.min(Z_MAX, z));
   let day = null, minutes = null;
   const d = /^(\d{1,2})-(\d{1,2})$/.exec(params.get('date') || '');
   if (d) {

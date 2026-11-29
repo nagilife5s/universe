@@ -235,3 +235,41 @@ body.big .view-title small { display: none; }
 #modes::-webkit-scrollbar { display: none; }
 #clock, #problem, #btn-big, #header h1 { flex-shrink: 0; }
 #god .view-note { top: 12px; bottom: auto; max-width: 52%; }
+
+/* ---------- 宇宙の広さモード ---------- */
+#scale, #scale-bar { display: none; }
+body.mode-scale #god, body.mode-scale #human, body.mode-scale #bar,
+body.mode-scale #clock, body.mode-scale #problem, body.mode-scale #problem-bar { display: none; }
+body.mode-scale #scale { display: block; grid-column: 1 / -1; grid-row: 1 / -1; touch-action: none; cursor: grab; }
+body.mode-scale #modes { margin-right: auto; }
+body.mode-scale #scale-bar {
+  display: grid; gap: 8px; background: var(--panel); border-top: 1px solid var(--line); padding: 8px 14px 4px;
+}
+.view-title.scale { border-left-color: var(--sun); }
+#scale-info {
+  position: absolute; top: 10px; right: 12px; z-index: 3; pointer-events: none; width: min(46%, calc(520px * var(--s)));
+  background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 16px 10px;
+}
+#scale-info b { font-size: calc(24px * var(--s)); color: #ffe59a; }
+#scale-info p { margin: 2px 0 0; font-size: calc(17px * var(--s)); line-height: 1.5; }
+.num.wide { min-width: calc(230px * var(--s)); }
+.num.wide b { font-size: calc(26px * var(--s)); }
+#zoom {
+  -webkit-appearance: none; appearance: none; flex: 1; height: calc(16px * var(--s)); margin: 0;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.4);
+  background: linear-gradient(90deg, #2f7fe0, #ffc93c 30%, #8fd0ff 55%, #b69bff 80%, #3a2a6a);
+}
+#zoom::-webkit-slider-thumb {
+  -webkit-appearance: none; width: calc(34px * var(--s)); height: calc(34px * var(--s)); border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff, #cfe0ff 50%, #7f9bff); border: 3px solid #fff;
+  box-shadow: 0 0 14px rgba(160, 190, 255, 0.9); cursor: grab;
+}
+#zoom::-moz-range-thumb {
+  width: calc(30px * var(--s)); height: calc(30px * var(--s)); border-radius: 50%; background: #cfe0ff; border: 3px solid #fff;
+}
+#stops { flex-wrap: wrap; gap: 6px; }
+#stops .chip { flex: 1; min-width: max-content; }
+@media (max-width: 899px), (orientation: portrait) {
+  #scale-info { position: absolute; top: auto; bottom: 10px; left: 12px; right: 12px; width: auto; }
+  #scale .view-note { display: none; }
+}

@@ -1,12 +1,15 @@
-import { createStage } from './renderer.js?v=0.4.0';
-import { createGodView } from './views/god.js?v=0.4.0';
-import { createHumanView } from './views/human.js?v=0.4.0';
-import { state, setState, subscribe } from './state.js?v=0.4.0';
-import { derive } from './derive.js?v=0.4.0';
-import { setupControls } from './ui/controls.js?v=0.4.0';
-import { setupProblems } from './ui/problem.js?v=0.4.0';
-import { setupUrl, applyHash } from './ui/url.js?v=0.4.0';
-import { monthDayToDay } from './astro.js?v=0.4.0';
+import { createStage } from './renderer.js?v=0.5.0';
+import { createGodView } from './views/god.js?v=0.5.0';
+import { createHumanView } from './views/human.js?v=0.5.0';
+import { state, setState, subscribe } from './state.js?v=0.5.0';
+import { derive } from './derive.js?v=0.5.0';
+import { setupControls } from './ui/controls.js?v=0.5.0';
+import { setupProblems } from './ui/problem.js?v=0.5.0';
+import { setupUrl, applyHash } from './ui/url.js?v=0.5.0';
+import { monthDayToDay } from './astro.js?v=0.5.0';
+import { createScaleView } from './views/scale.js?v=0.5.0';
+import { setupScaleUI } from './ui/scale-ui.js?v=0.5.0';
+import { closeProblem } from './ui/problem.js?v=0.5.0';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;
@@ -45,15 +48,47 @@ function start() {
   };
   subscribe(update);
   update();
+
+  // ---- モードの切り替え（日周運動 ／ 宇宙の広さ） ----
+  let scale = null; // 宇宙の広さの画面は、はじめて開いたときに作る
+  let lastMode = null;
+  let lastZ = null;
+  const tabs = [...document.querySelectorAll('#modes [data-mode]')];
+  for (const b of tabs) {
+    b.addEventListener('click', () => {
+      if (state.problem) closeProblem();
+      setState({ mode: b.dataset.mode, playing: false, zPlaying: false });
+    });
+  }
+  const applyMode = () => {
+    if (state.mode !== lastMode) {
+      lastMode = state.mode;
+      document.body.classList.toggle('mode-scale', state.mode === 'scale');
+      for (const b of tabs) b.classList.toggle('on', b.dataset.mode === state.mode);
+      if (state.mode === 'scale' && !scale) {
+        const el = document.getElementById('scale');
+        scale = createScaleView(stage, el);
+        setupScaleUI({ stage, el });
+        lastZ = null;
+      }
+      stage.relayout();
+    }
+    if (scale && state.mode === 'scale' && state.z !== lastZ) {
+      lastZ = state.z;
+      scale.update(state.z);
+    }
+  };
+  subscribe(applyMode);
   god.jump('earth', false);
   setupControls({ stage, god });
   setupProblems({ god, stage });
   applyHash(god); // URL に状態や問題があれば、それを開く
+  applyMode();
   setupUrl(god);
 
   // 確認用（URL に ?debug を付けたときだけ）
   if (new URLSearchParams(window.location.search).has('debug')) {
-    window.universe = { stage, god, human, state, setState, derive };
+    window.universe = { stage, god, human, state, setState, derive, getScale: () => scale };
   }
 }
 

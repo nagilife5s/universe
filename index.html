@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.4.0">
+<link rel="stylesheet" href="css/app.css?v=0.5.0">
 </head>
 <body>
 <header id="header">
@@ -15,6 +15,7 @@
     <button class="tab" disabled title="準備中">季節の変化</button>
     <button class="tab" disabled title="準備中">月</button>
     <button class="tab" disabled title="準備中">金星</button>
+    <button class="tab" data-mode="scale">宇宙の広さ</button>
     <span class="soon">点線は準備中</span>
   </nav>
   <div id="clock">
@@ -66,7 +67,38 @@
       <button class="chip" data-face="W">西を向く</button>
     </div>
   </section>
+  <section id="scale" class="view" aria-label="宇宙の広さ">
+    <div class="view-title scale"><b>宇宙の広さ</b><small>地球から、宇宙のはてまで</small></div>
+    <div id="scale-info">
+      <b id="scale-title"></b>
+      <p id="scale-text"></p>
+    </div>
+    <div class="view-note">※ 天体の大きさは実際より大きくかいています（距離の比は正しい）。ドラッグで回せます</div>
+  </section>
 </main>
+
+<footer id="scale-bar">
+  <div class="row">
+    <div class="group">
+      <button class="chip play" id="btn-journey">▶ 宇宙の旅に出る</button>
+      <button class="chip" id="btn-home">地球にもどる</button>
+    </div>
+    <div class="group numbers">
+      <div class="num wide"><span>画面の中心から、上のはしまで</span><b id="scale-distance">–</b></div>
+      <div class="num wide"><span>光の速さで進むと</span><b id="scale-light">–</b></div>
+    </div>
+  </div>
+  <div class="row">
+    <span class="hint">近い</span>
+    <input id="zoom" type="range" aria-label="視野の広さ">
+    <span class="hint">遠い</span>
+  </div>
+  <div class="row" id="stops"></div>
+  <div class="foot">
+    <span>※ 距離はおおよその値です</span>
+    <span></span>
+  </div>
+</footer>
 
 <footer id="bar">
   <div class="row">
@@ -111,7 +143,7 @@
   </div>
   <div class="foot">
     <span>※ 授業用に、太陽は正午に南中するとしています</span>
-    <span id="version">v0.4.0</span>
+    <span id="version">v0.5.0</span>
   </div>
 </footer>
 
@@ -120,9 +152,9 @@
   <p id="fatal-detail"></p>
 </div>
 
-<script src="vendor/three.min.js?v=0.4.0"></script>
-<script src="vendor/OrbitControls.js?v=0.4.0"></script>
-<script src="vendor/CSS2DRenderer.js?v=0.4.0"></script>
-<script type="module" src="js/main.js?v=0.4.0"></script>
+<script src="vendor/three.min.js?v=0.5.0"></script>
+<script src="vendor/OrbitControls.js?v=0.5.0"></script>
+<script src="vendor/CSS2DRenderer.js?v=0.5.0"></script>
+<script type="module" src="js/main.js?v=0.5.0"></script>
 </body>
 </html>

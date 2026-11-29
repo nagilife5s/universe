@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.4.0';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.5.0';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -10,11 +10,14 @@ export const PLACES = {
 };
 
 // 問題で「予想したら確かめる」を押すまで、かくせるもの
+export const MODES = ['diurnal', 'scale'];
 export const HIDE_KEYS = ['human', 'numbers', 'labels', 'timeBands', 'clock', 'dirs', 'track', 'dayInfo'];
 export const NOTHING_HIDDEN = Object.fromEntries(HIDE_KEYS.map((k) => [k, false]));
 
 export const state = {
-  mode: 'diurnal',
+  mode: 'diurnal', // diurnal = 日周運動 ／ scale = 宇宙の広さ
+  z: 4.3, // 宇宙の広さ：log10（画面の中心から端までの距離 km）
+  zPlaying: false, // 「宇宙の旅」の再生中
   T: makeT(12, 22, 12), // 通し時間（日）。その場所の地方時
   place: 'tokyo',
   facing: 'S',
