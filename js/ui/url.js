@@ -1,14 +1,26 @@
 // URL と状態の同期。問題は #q=06-2 だけ（答えは入れない）。
 // 自由操作は #mode=diurnal&date=12-22&t=14:00&place=tokyo&face=S&track=orion
-import { state, setState, subscribe, PLACES, MODES } from '../state.js?v=0.9.4';
-import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.9.4';
-import { TRACKS } from '../data/stars.js?v=0.9.4';
-import { findProblem } from '../data/problems.js?v=0.9.4';
-import { openProblem } from './problem.js?v=0.9.4';
-import * as A from '../astro.js?v=0.9.4';
+import { state, setState, subscribe, PLACES, MODES, SHOW_KEYS } from '../state.js?v=0.10.2';
+import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.10.2';
+import { TRACKS } from '../data/stars.js?v=0.10.2';
+import { findProblem } from '../data/problems.js?v=0.10.2';
+import { openProblem } from './problem.js?v=0.10.2';
+import * as A from '../astro.js?v=0.10.2';
+
+/** 「表示」メニューでオフにしたもの（URL の hide=…）。ぜんぶオンなら空 */
+function hidePart() {
+  const off = SHOW_KEYS.filter((k) => !state.show[k]);
+  return off.length ? '&hide=' + off.join(',') : '';
+}
+/** hide=… → 表示の設定（書いてなければ null） */
+function parseHide(params) {
+  if (params.get('hide') === null) return null;
+  const off = params.get('hide').split(',');
+  return Object.fromEntries(SHOW_KEYS.map((k) => [k, !off.includes(k)]));
+}
 
 export function buildHash() {
-  if (state.problem) return '#q=' + state.problem;
+  if (state.problem) return '#q=' + state.problem + hidePart();
   if (state.mode === 'scale') return '#mode=scale&z=' + state.z.toFixed(2);
   const extra = state.mode === 'moon' ? '&moon=' + Math.round(state.moonPhase) + (state.eclipse ? '&ecl=1&node=' + Math.round(state.moonNode) : '')
     : state.mode === 'venus' ? '&venus=' + Math.round(state.venusAngle) : '';
@@ -23,15 +35,17 @@ export function buildHash() {
   ];
   if (state.humanView === 'dome') parts.push('view=dome'); // 標準（空を見上げる）のときは書かない
   if (state.showStars && TRACKS[state.track] && state.track !== 'none') parts.push('track=' + state.track);
-  return '#' + parts.join('&') + extra;
+  return '#' + parts.join('&') + extra + hidePart();
 }
 
 /** URL の文字列を、状態に入れる値にする。おかしな値は捨てる */
 export function parseHash(hash, nowT) {
   const params = new URLSearchParams(String(hash).replace(/^#/, ''));
   const q = params.get('q');
-  if (q && findProblem(q)) return { problem: q };
+  const show = parseHide(params);
+  if (q && findProblem(q)) return show ? { problem: q, show } : { problem: q };
   const patch = {};
+  if (show) patch.show = show;
   if (MODES.includes(params.get('mode'))) patch.mode = params.get('mode');
   const z = Number(params.get('z'));
   if (params.get('z') !== null && Number.isFinite(z)) patch.z = Math.max(Z_MIN, Math.min(Z_MAX, z));
@@ -74,6 +88,7 @@ export function applyHash(god) {
   const patch = parseHash(window.location.hash, state.T);
   if (patch.problem) {
     if (patch.problem !== state.problem) openProblem(patch.problem, god);
+    if (patch.show) setState({ show: patch.show });
     return;
   }
   if (state.problem) return; // 問題の途中は、URL で日時や場所を変えられない

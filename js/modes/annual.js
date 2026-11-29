@@ -1,12 +1,12 @@
 // 年周運動モード：地球が公転すると、同じ時刻に見える星座が変わる。黄道十二星座
-import { labelKit, registry } from './kit.js?v=0.9.4';
-import { annualNumbers } from './annual-numbers.js?v=0.9.4';
-import { createFigure } from '../objects/sky.js?v=0.9.4';
-import { CONSTELLATIONS } from '../data/stars.js?v=0.9.4';
-import { ORBIT_R, YOU_COLOR } from '../constants.js?v=0.9.4';
-import { state, setState } from '../state.js?v=0.9.4';
-import { moveDateTo, dateGoal } from '../ui/datemove.js?v=0.9.4';
-import * as A from '../astro.js?v=0.9.4';
+import { labelKit, registry } from './kit.js?v=0.10.2';
+import { annualNumbers } from './annual-numbers.js?v=0.10.2';
+import { createFigure } from '../objects/sky.js?v=0.10.2';
+import { CONSTELLATIONS } from '../data/stars.js?v=0.10.2';
+import { ORBIT_R, YOU_COLOR } from '../constants.js?v=0.10.2';
+import { state, setState } from '../state.js?v=0.10.2';
+import { moveDateTo, dateGoal } from '../ui/datemove.js?v=0.10.2';
+import * as A from '../astro.js?v=0.10.2';
 
 const THREE = window.THREE;
 const ZODIAC_R = 96; // 神目線で、黄道十二星座の名前を置く半径
@@ -28,12 +28,12 @@ export function createAnnualMode({ god, human }) {
   for (let i = 0; i < 12; i++) {
     const at = v3(A.eclipticToWorld(A.zodiacCenter(i), ZODIAC_R));
     // 星座の形（線と星）。いつも画面の正面を向く。場所は教科書の図と同じく、月ごとに等間隔
-    const f = createFigure(zodiacKey[i], 30);
+    const f = createFigure(zodiacKey[i], 12.5); // 大きさはそろえる（形は本物のまま）
     f.position.copy(at);
     gGroup.add(f);
     gFigures.push(f);
     const l = kit.make(A.ZODIAC[i], 'tag star', god.scene);
-    l.position.copy(at).setY(13);
+    l.position.copy(at).setY(15);
     gZodiac.push(l);
   }
   const prevBefore = god.view.beforeRender;
@@ -90,8 +90,14 @@ export function createAnnualMode({ god, human }) {
     const nightIdx = A.nightZodiac(d.T);
 
     // 神目線
+    // 絵は、問題で「確かめる」を押すまでは出さない
+    const artOn = st.show.art && !(st.problem && !st.revealed);
+    for (const f of gFigures) {
+      f.userData.art.visible = artOn;
+      f.userData.lines.visible = st.show.conLines;
+    }
     gZodiac.forEach((l, i) => {
-      l.visible = labelsOn;
+      l.visible = labelsOn && st.show.conNames;
       l.element.classList.toggle('sun', answerOn && i === sunIdx);
       l.element.classList.toggle('night', answerOn && i === nightIdx);
     });

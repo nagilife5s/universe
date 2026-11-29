@@ -1,5 +1,5 @@
 // モードを作るための小さな道具
-import { makeLabel, setText } from '../renderer.js?v=0.9.4';
+import { makeLabel, setText } from '../renderer.js?v=0.10.2';
 export { setText };
 
 // モードごとの「数値パネルの中身」などを登録する場所
@@ -16,7 +16,7 @@ export function labelKit() {
   return {
     /** ラベルを作って scene に入れる */
     make(text, cls, scene) {
-      const l = makeLabel(text, cls);
+      const l = makeLabel(text, cls + ' kit'); // kit = モードの札（「表示」メニューでまとめて消せる）
       labels.push(l);
       if (scene) {
         if (!groups.has(scene)) {

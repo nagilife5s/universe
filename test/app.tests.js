@@ -1,20 +1,22 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.9.4';
-import { PROBLEMS } from '../js/data/problems.js?v=0.9.4';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars } from '../js/data/stars.js?v=0.9.4';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.9.4';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.9.4';
-import { derive, getTracked } from '../js/derive.js?v=0.9.4';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.9.4';
-import * as A from '../js/astro.js?v=0.9.4';
-import * as C from '../js/data/cosmos.js?v=0.9.4';
-import { insetPlan } from '../js/ui/inset.js?v=0.9.4';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.9.4';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.9.4';
-import { stepTarget, stepLabel } from '../js/ui/problem.js?v=0.9.4';
-import { MODE_CAM, NOTHING_HIDDEN } from '../js/state.js?v=0.9.4';
-import * as L from '../js/views/look.js?v=0.9.4';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.9.4';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.10.2';
+import { PROBLEMS } from '../js/data/problems.js?v=0.10.2';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars } from '../js/data/stars.js?v=0.10.2';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.10.2';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.10.2';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.10.2';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.10.2';
+import { derive, getTracked } from '../js/derive.js?v=0.10.2';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.10.2';
+import * as A from '../js/astro.js?v=0.10.2';
+import * as C from '../js/data/cosmos.js?v=0.10.2';
+import { insetPlan } from '../js/ui/inset.js?v=0.10.2';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.10.2';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.10.2';
+import { stepTarget, stepLabel } from '../js/ui/problem.js?v=0.10.2';
+import { MODE_CAM, NOTHING_HIDDEN } from '../js/state.js?v=0.10.2';
+import * as L from '../js/views/look.js?v=0.10.2';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.10.2';
 
 export function runAppTests() {
   const results = [];
@@ -311,6 +313,66 @@ export function runAppTests() {
     setState({ T: before + 30 });
     ok('日付：問題で時刻が固定されている間は、日付も変えられない', state.T === before);
     setState({ timeLocked: false });
+  }
+
+  // --- 星座の絵 ---
+  {
+    ok('絵：絵のある星座は、星座のデータにある', Object.keys(ART).every((k) => !!CONSTELLATIONS[k]));
+    const zod = Object.keys(CONSTELLATIONS).filter((k) => CONSTELLATIONS[k].zodiac !== undefined);
+    ok('絵：黄道十二星座は、12個ぜんぶ絵がある', zod.length === 12 && zod.every((k) => !!ART[k]), zod.filter((k) => !ART[k]).join(','));
+    ok('絵：授業で使う星座（オリオン・はくちょう・ペガスス・おおいぬ・北斗七星）の絵がある', ['orion', 'cygnus', 'pegasus', 'canismajor', 'dipper'].every((k) => !!ART[k]));
+    for (const key in ART) {
+      const outs = artOutlines(key);
+      const all = outs.flatMap((o) => o.pts);
+      ok('絵 ' + CONSTELLATIONS[key].name + '：形があり、星座のまわり（40°以内）におさまる', outs.length > 0 && outs.some((o) => o.closed)
+        && all.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])) && artRadius(key) < 40, String(artRadius(key)));
+      // 星の並びと絵が合っているか：星座の星の半分以上が、絵のすぐ近く（3°以内）にある
+      const stars = starsOf(CONSTELLATIONS[key]).map((st) => starPlane(key, st));
+      const near = stars.filter((sp) => all.some((p) => Math.hypot(p[0] - sp[0], p[1] - sp[1]) < 3)).length;
+      ok('絵 ' + CONSTELLATIONS[key].name + '：星の並びと絵の位置が合っている', near >= stars.length * 0.5, near + '/' + stars.length);
+    }
+    const sp = starPlane('leo', 'regulus');
+    const back = planeToVec('leo', sp[0], sp[1]);
+    const reg = constellationCenter(CONSTELLATIONS.leo) && STARS.regulus;
+    const rv = [Math.cos(reg.dec * Math.PI / 180) * Math.cos(reg.ra * 15 * Math.PI / 180), Math.cos(reg.dec * Math.PI / 180) * Math.sin(reg.ra * 15 * Math.PI / 180), Math.sin(reg.dec * Math.PI / 180)];
+    ok('絵：平面の上の位置から、もとの星の向きにもどせる（2°以内）', Math.acos(Math.min(1, back[0] * rv[0] + back[1] * rv[1] + back[2] * rv[2])) * 180 / Math.PI < 2);
+    ok('絵：しし座のレグルスは、まん中より南西（右下）', sp[0] > 0 && sp[1] < 0);
+    const sm = smooth([[0, 0], [10, 0], [10, 10], [0, 10]], true, 4);
+    ok('絵：なめらかにした線は、もとの点を通る', sm.length === 16 && sm[0][0] === 0 && sm[0][1] === 0 && sm[4][0] === 10 && sm[4][1] === 0);
+  }
+
+  // --- 「表示」メニュー ---
+  {
+    ok('表示：はじめは、ぜんぶ表示', SHOW_KEYS.length >= 14 && SHOW_KEYS.every((k) => state.show[k] === true));
+    ok('表示：項目に重なりがなく、神目線・人目線・どちらも に分かれている', new Set(SHOW_KEYS).size === SHOW_KEYS.length && SHOW_ITEMS.every((i) => ['god', 'human', 'both'].includes(i.group) && i.name));
+    ok('表示：「文字をかくす」は、文字だけ消す（星座の線・絵・太陽の通り道は残る）', SHOW_NO_TEXT.conNames === false && SHOW_NO_TEXT.bands === false && SHOW_NO_TEXT.conLines === true && SHOW_NO_TEXT.art === true && SHOW_NO_TEXT.sunPath === true);
+    setState({ mode: 'diurnal', problem: null, show: { ...SHOW_ALL, bands: false, art: false } });
+    const h = buildHash();
+    ok('表示：オフにしたものを URL に書く', h.includes('hide=bands,art'), h);
+    const p = parseHash(h, 0);
+    ok('表示：URL から読める（往復）', p.show && p.show.bands === false && p.show.art === false && p.show.you === true);
+    ok('表示：URL に hide がなければ、設定を変えない', !('show' in parseHash('#mode=diurnal', 0)));
+    ok('表示：hide= だけ（空）なら、ぜんぶ表示', SHOW_KEYS.every((k) => parseHash('#mode=diurnal&hide=', 0).show[k] === true));
+    ok('表示：知らない名前は無視する', parseHash('#mode=diurnal&hide=xxx,you', 0).show.you === false && parseHash('#mode=diurnal&hide=xxx', 0).show.bands === true);
+    ok('表示：問題の URL にも付けられる', parseHash('#q=05-1&hide=you', 0).problem === '05-1' && parseHash('#q=05-1&hide=you', 0).show.you === false);
+    // 問題の「かくす」とは別に持つ：問題を開いても、とじても、利用者の設定は残る
+    setState({ hidden: { ...NOTHING_HIDDEN, labels: true }, problem: '05-1' });
+    ok('表示：問題でかくしている間も、利用者の設定はそのまま', state.show.bands === false && state.show.you === true && state.hidden.labels === true);
+    setState({ hidden: { ...NOTHING_HIDDEN }, problem: null });
+    ok('表示：問題をとじても、利用者の設定は残る', state.show.bands === false && state.show.art === false);
+    setState({ show: { ...SHOW_ALL } });
+    ok('表示：ぜんぶオンなら URL に書かない', !buildHash().includes('hide='));
+  }
+
+  // --- 透明半球を回す ---
+  {
+    const c0 = L.domeCamera(0, L.TILT_HOME, 138.6);
+    ok('半球：標準の見方は、南を向く人の背中側（北）の上から', Math.abs(c0.x) < 1e-9 && Math.abs(c0.z - 124) < 0.5 && Math.abs(c0.y - 62) < 0.5, JSON.stringify(c0));
+    const c1 = L.domeCamera(90, L.TILT_HOME, 138.6);
+    ok('半球：東を向くと、カメラは西の側（+x）へ回る', c1.x > 120 && Math.abs(c1.z) < 1e-6);
+    ok('半球：見下ろす角度は、地面の下へ回りこまない・真上をこえない', L.clampTilt(-30) === L.TILT_MIN && L.TILT_MIN > 0 && L.clampTilt(120) === L.TILT_MAX && L.TILT_MAX < 90);
+    ok('半球：どの角度でも、カメラは地面より上', [L.TILT_MIN, 30, L.TILT_MAX].every((t) => L.domeCamera(123, t, 100).y > 0));
+    ok('半球：大きさは 0.7〜2.2 倍まで', L.clampZoom(0.1) === L.ZOOM_MIN && L.clampZoom(9) === L.ZOOM_MAX && L.clampZoom(1) === 1);
   }
 
   return results;

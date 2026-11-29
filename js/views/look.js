@@ -4,13 +4,35 @@
 //   yaw   … 南を向いたときが 0°。左（東）へ回ると＋。カメラの回転と同じ
 //   pitch … 見上げる角度。0° = 地平線、90° = 天頂（真上）
 // 方位は 北=0°、東=90°、南=180°、西=270°
-import { norm180, norm360 } from '../astro.js?v=0.9.4';
+import { norm180, norm360 } from '../astro.js?v=0.10.2';
 
 export const FACING_ANGLE = { S: 0, E: 90, N: 180, W: -90 }; // 向くボタンの yaw
 export const PITCH_HOME = 30; // 「正面」の見上げる角度（地平線が画面の下のほうに来る）
 export const PITCH_MIN = 8; // これより下は向けない（地面ばかりにならないように）
 export const PITCH_MAX = 90; // 天頂まで見上げられる
 export const SKY_FOV = 80; // 上下の視野（度）
+
+// 透明半球（外から見る）を回すとき
+export const TILT_HOME = 26.6; // 見下ろす角度の標準（度）
+export const TILT_MIN = 4; // これより下へは回さない（地面の下に回りこまない）
+export const TILT_MAX = 82; // ほぼ真上から
+export const ZOOM_MIN = 0.7;
+export const ZOOM_MAX = 2.2;
+export function clampTilt(t) {
+  return Math.max(TILT_MIN, Math.min(TILT_MAX, t));
+}
+export function clampZoom(z) {
+  return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+}
+/**
+ * 透明半球を外から見るカメラの位置（半球の中心から見た向きと距離）。
+ * yaw = 0 のとき南を向く人の背中側（北）にいる。右へドラッグすると半球が右へ回る
+ * @returns {{x:number, y:number, z:number}}
+ */
+export function domeCamera(yaw, tilt, dist) {
+  const a = (yaw * Math.PI) / 180, t = (tilt * Math.PI) / 180;
+  return { x: Math.sin(a) * Math.cos(t) * dist, y: Math.sin(t) * dist, z: Math.cos(a) * Math.cos(t) * dist };
+}
 
 /** 方位 → その方位を正面に見る yaw */
 export function yawFor(az) {

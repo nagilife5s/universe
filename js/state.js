@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.9.4';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.10.2';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -14,6 +14,30 @@ export const MODES = ['diurnal', 'annual', 'season', 'moon', 'venus', 'scale'];
 export const HIDE_KEYS = ['human', 'numbers', 'labels', 'timeBands', 'clock', 'dirs', 'track', 'dayInfo', 'inset', 'moon'];
 // モードを開いたときの神目線の見方
 export const MODE_CAM = { diurnal: 'earth', annual: 'wide', season: 'all', moon: 'moon', venus: 'allTop' };
+// 「表示」メニューで、利用者がオン・オフできるもの（問題の「かくす」＝hidden とは別。両方オンのものだけ出る）
+//   text = 文字（「文字をかくす」でまとめて消すもの）
+export const SHOW_ITEMS = [
+  { key: 'bands', group: 'god', name: '真昼・夕方・真夜中・明け方', text: true },
+  { key: 'dirs4', group: 'god', name: 'あなたの東西南北', text: true },
+  { key: 'you', group: 'god', name: '「あなた」の札', text: true },
+  { key: 'axis', group: 'god', name: '地軸', text: true },
+  { key: 'rays', group: 'god', name: '太陽の光の矢印', text: true },
+  { key: 'names', group: 'both', name: '天体の名前（太陽・地球など）', text: true },
+  { key: 'modeTags', group: 'both', name: '月・季節・星座などの札', text: true },
+  { key: 'hdirs', group: 'human', name: '東西南北', text: true },
+  { key: 'zenith', group: 'human', name: '天頂・子午線', text: true },
+  { key: 'sunPath', group: 'human', name: '太陽の通り道と印' },
+  { key: 'altitude', group: 'human', name: '高度の線と数値', text: true },
+  { key: 'conLines', group: 'human', name: '星座の線' },
+  { key: 'conNames', group: 'human', name: '星座の名前', text: true },
+  { key: 'starNames', group: 'human', name: '星の名前', text: true },
+  { key: 'art', group: 'human', name: '星座の絵' },
+  { key: 'numbers', group: 'both', name: '下の数値（南中高度など）', text: true },
+];
+export const SHOW_KEYS = SHOW_ITEMS.map((i) => i.key);
+export const SHOW_ALL = Object.fromEntries(SHOW_KEYS.map((k) => [k, true]));
+/** 文字だけぜんぶ消した設定 */
+export const SHOW_NO_TEXT = Object.fromEntries(SHOW_ITEMS.map((i) => [i.key, !i.text]));
 export const NOTHING_HIDDEN = Object.fromEntries(HIDE_KEYS.map((k) => [k, false]));
 
 export const state = {
@@ -39,6 +63,7 @@ export const state = {
   timeLocked: false, // 問題で時刻を動かせない間 true
   hidden: { ...NOTHING_HIDDEN },
   big: false,
+  show: { ...SHOW_ALL }, // 「表示」メニュー（利用者の好み。問題を開いても消えない）
 };
 
 // 時刻が固定されている間は、どこから呼ばれてもこの3つは変えられない

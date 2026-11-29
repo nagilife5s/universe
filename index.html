@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.9.4">
+<link rel="stylesheet" href="css/app.css?v=0.10.2">
 </head>
 <body>
 <header id="header">
@@ -22,6 +22,7 @@
     <span id="clock-hidden">？月？日　？：？？</span>
   </div>
   <select id="problem" class="chip" aria-label="問題を選ぶ"></select>
+  <button id="btn-show" class="chip" aria-expanded="false" title="文字や線の、表示する・しないを選ぶ">表示 ▼</button>
   <button id="btn-big" class="chip" aria-pressed="false" title="電子黒板用に文字とボタンを大きくする">大きく</button>
 </header>
 
@@ -32,6 +33,19 @@
   <button class="chip" id="btn-restart" title="問題を開いたときの日時にもどす" hidden>↺ はじめにもどす</button>
   <button class="chip play" id="btn-reveal">予想したら確かめる ▶</button>
   <button class="chip" id="btn-quit">やめる ✕</button>
+</div>
+
+<div id="show-menu" hidden>
+  <div class="show-top">
+    <button class="chip" id="show-all">全部表示</button>
+    <button class="chip" id="show-notext">文字をかくす</button>
+    <button class="chip icon" id="show-close" aria-label="とじる">✕</button>
+  </div>
+  <div class="show-cols">
+    <fieldset data-group="god"><legend>神目線</legend></fieldset>
+    <fieldset data-group="human"><legend>人目線</legend></fieldset>
+    <fieldset data-group="both"><legend>どちらも</legend></fieldset>
+  </div>
 </div>
 
 <main id="stage">
@@ -51,6 +65,7 @@
     <div class="view-title human"><b>人目線</b><small id="human-sub">あなたの目で見た空</small></div>
     <div class="view-tools">
       <button class="chip" id="btn-stars">★ 星座</button>
+      <button class="chip" id="btn-art" title="星座の絵を出す・消す">絵</button>
       <select id="track" class="chip" aria-label="星の通り道"></select>
       <button class="chip" id="btn-view" title="人目線の見方を切り替える">透明半球で見る</button>
     </div>
@@ -207,7 +222,7 @@
   </div>
   <div class="foot">
     <span>※ 授業用に、太陽は正午に南中するとしています　<span id="mode-note"></span></span>
-    <span id="version">v0.9.4</span>
+    <span id="version">v0.10.2</span>
   </div>
 </footer>
 
@@ -216,9 +231,9 @@
   <p id="fatal-detail"></p>
 </div>
 
-<script src="vendor/three.min.js?v=0.9.4"></script>
-<script src="vendor/OrbitControls.js?v=0.9.4"></script>
-<script src="vendor/CSS2DRenderer.js?v=0.9.4"></script>
-<script type="module" src="js/main.js?v=0.9.4"></script>
+<script src="vendor/three.min.js?v=0.10.2"></script>
+<script src="vendor/OrbitControls.js?v=0.10.2"></script>
+<script src="vendor/CSS2DRenderer.js?v=0.10.2"></script>
+<script type="module" src="js/main.js?v=0.10.2"></script>
 </body>
 </html>

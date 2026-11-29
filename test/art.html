@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Universe 星座の絵の見本</title>
+<style>
+  body { margin: 0; padding: 12px; background: #070b22; color: #dbe8ff; font: 14px system-ui, "Hiragino Sans", sans-serif; }
+  #list { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  figure { margin: 0; background: #0b1230; border: 1px solid #2a3570; border-radius: 8px; padding: 4px; }
+  figcaption { text-align: center; font-size: 12px; }
+  svg { width: 100%; height: auto; display: block; }
+</style>
+</head>
+<body>
+<p>星座の絵の見本（北が上・東が左。空を見上げたときと同じ向き）。絵のデータは js/data/art.js</p>
+<div id="list"></div>
+<script type="module">
+import { STARS, CONSTELLATIONS, starsOf } from '../js/data/stars.js?v=0.10.2';
+import { ART, artOutlines, artRadius, starPlane } from '../js/data/art.js?v=0.10.2';
+const only = new URLSearchParams(location.search).get('only');
+const list = document.getElementById('list');
+const cols = new URLSearchParams(location.search).get('cols');
+if (cols) list.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
+for (const key in ART) {
+  if (only && !only.split(',').includes(key)) continue;
+  const con = CONSTELLATIONS[key];
+  const r = artRadius(key) + 2;
+  let s = '';
+  for (const o of artOutlines(key)) {
+    const d = o.pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(2) + ' ' + (-p[1]).toFixed(2)).join(' ') + (o.closed ? ' Z' : '');
+    s += '<path d="' + d + '" fill="' + (o.closed ? 'rgba(126,166,255,0.16)' : 'none') + '" stroke="rgba(188,210,255,0.6)" stroke-width="' + r * 0.008 + '"/>';
+  }
+  for (const [a, b] of con.lines) {
+    const p = starPlane(key, a), q = starPlane(key, b);
+    s += '<line x1="' + p[0] + '" y1="' + -p[1] + '" x2="' + q[0] + '" y2="' + -q[1] + '" stroke="#a9c2ff" stroke-width="' + r * 0.012 + '"/>';
+  }
+  for (const k of starsOf(con)) {
+    const p = starPlane(key, k);
+    s += '<circle cx="' + p[0] + '" cy="' + -p[1] + '" r="' + r * Math.max(0.012, 0.035 - 0.006 * STARS[k].mag) + '" fill="#fff"/>';
+  }
+  const f = document.createElement('figure');
+  f.innerHTML = '<svg viewBox="' + [-r, -r, 2 * r, 2 * r].join(' ') + '">' + s + '</svg><figcaption>' + con.name + '：' + ART[key].what + '</figcaption>';
+  list.appendChild(f);
+}
+</script>
+</body>
+</html>

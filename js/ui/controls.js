@@ -1,11 +1,11 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES } from '../state.js?v=0.9.4';
-import { derive } from '../derive.js?v=0.9.4';
-import { TRACKS } from '../data/stars.js?v=0.9.4';
-import * as A from '../astro.js?v=0.9.4';
-import { registry } from '../modes/kit.js?v=0.9.4';
-import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.9.4';
-import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.9.4';
+import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../state.js?v=0.10.2';
+import { derive } from '../derive.js?v=0.10.2';
+import { TRACKS } from '../data/stars.js?v=0.10.2';
+import * as A from '../astro.js?v=0.10.2';
+import { registry } from '../modes/kit.js?v=0.10.2';
+import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.10.2';
+import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.10.2';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
@@ -130,7 +130,12 @@ export function setupControls({ stage, god, human }) {
   });
 
   // ---- 視点 ----
-  for (const b of faceButtons) b.addEventListener('click', () => setState({ facing: b.dataset.face }));
+  for (const b of faceButtons) {
+    b.addEventListener('click', () => {
+      setState({ facing: b.dataset.face });
+      human.face(b.dataset.face); // 自分で回したあとでも、その方角の標準の見方へもどる
+    });
+  }
   const markCam = () => {
     for (const b of camButtons) {
       const on = b.dataset.cam === 'top' ? god.isTop() : b.dataset.cam === god.getScope();
@@ -161,6 +166,42 @@ export function setupControls({ stage, god, human }) {
     if (track.value === 'crux' && derive().lat < 0) patch.facing = 'S';
     setState(patch);
   });
+
+  // ---- 星座の絵・「表示」メニュー（状態は state.show の1つだけ） ----
+  const setShow = (patch) => setState({ show: { ...state.show, ...patch } });
+  $('btn-art').addEventListener('click', () => setShow({ art: !state.show.art }));
+  const menu = $('show-menu');
+  const boxes = {};
+  for (const item of SHOW_ITEMS) {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.addEventListener('change', () => setShow({ [item.key]: box.checked }));
+    label.append(box, ' ' + item.name);
+    menu.querySelector('[data-group="' + item.group + '"]').appendChild(label);
+    boxes[item.key] = box;
+  }
+  const openMenu = (on) => {
+    menu.hidden = !on;
+    $('btn-show').setAttribute('aria-expanded', String(on));
+    $('btn-show').classList.toggle('on', on);
+  };
+  $('btn-show').addEventListener('click', () => openMenu(menu.hidden));
+  $('show-close').addEventListener('click', () => openMenu(false));
+  $('show-all').addEventListener('click', () => setState({ show: { ...SHOW_ALL } }));
+  $('show-notext').addEventListener('click', () => setState({ show: { ...SHOW_NO_TEXT } }));
+  let showKey = '';
+  function syncShow() {
+    const key = SHOW_KEYS.map((k) => (state.show[k] ? 1 : 0)).join('');
+    if (key === showKey) return;
+    showKey = key;
+    for (const k of SHOW_KEYS) {
+      boxes[k].checked = state.show[k];
+      document.body.classList.toggle('off-' + k, !state.show[k]); // 札は CSS で消す（app.css の「表示メニュー」）
+    }
+    $('btn-show').classList.toggle('some-off', key.includes('0'));
+    stage.relayout();
+  }
 
   // ---- 表示の更新 ----
   let trackKey = '';
@@ -283,6 +324,9 @@ export function setupControls({ stage, god, human }) {
     for (const b of dateButtons) b.classList.toggle('on', b.dataset.date === d.clock.month + '-' + d.clock.date);
     if (place.value !== state.place) place.value = state.place;
     $('btn-stars').classList.toggle('on', state.showStars);
+    $('btn-art').classList.toggle('on', state.show.art && state.showStars);
+    $('btn-art').disabled = !state.showStars;
+    syncShow();
     const tv = state.showStars && TRACKS[state.track] ? state.track : 'none';
     if (track.value !== tv) track.value = tv;
     // 昼に星を出しているときの一言
@@ -301,7 +345,7 @@ export function setupControls({ stage, god, human }) {
     const dome = state.humanView === 'dome';
     set('btn-view', dome ? '空を見上げる' : '透明半球で見る');
     set('human-sub', dome ? '透明半球を外から見た図' : 'あなたの目で見た空');
-    if ($('btn-level').hidden !== dome) $('btn-level').hidden = dome;
+    set('btn-level', dome ? '元の向きにもどす' : '正面にもどす');
     syncUndo();
     syncPlay();
   }

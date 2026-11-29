@@ -1,14 +1,14 @@
 // 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つ：
 //   sky  … 空を見上げる（標準）。半球の中心にいる「あなた」の目の位置から空を見る
 //   dome … 透明半球で見る。教科書の透明半球の図のように、半球を外から見る
-import { makeLabel, setText } from '../renderer.js?v=0.9.4';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.9.4';
-import { skyMaterial } from '../objects/materials.js?v=0.9.4';
-import * as A from '../astro.js?v=0.9.4';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.9.4';
-import { createDomeStars } from '../objects/sky.js?v=0.9.4';
-import { state as appState, setState } from '../state.js?v=0.9.4';
-import * as L from './look.js?v=0.9.4';
+import { makeLabel, setText } from '../renderer.js?v=0.10.2';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.10.2';
+import { skyMaterial } from '../objects/materials.js?v=0.10.2';
+import * as A from '../astro.js?v=0.10.2';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.10.2';
+import { createDomeStars } from '../objects/sky.js?v=0.10.2';
+import { state as appState, setState } from '../state.js?v=0.10.2';
+import * as L from './look.js?v=0.10.2';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -105,7 +105,7 @@ export function createHumanView(stage, el) {
   }));
   glow.scale.set(30, 30, 1);
   sun.add(glow);
-  const sunLabel = makeLabel('太陽', 'tag sun');
+  const sunLabel = makeLabel('太陽', 'tag sun body');
   scene.add(sun, sunLabel);
 
   // --- 太陽の通り道 ---
@@ -185,6 +185,8 @@ export function createHumanView(stage, el) {
   // pitch：中から見るときの、見上げる角度
   let yaw = 0;
   let pitch = L.PITCH_HOME;
+  let tilt = L.TILT_HOME; // 外から見るとき：見下ろす角度
+  let zoom = 1; // 外から見るとき：近さ（大きいほど近い）
   let seenOffset = 0; // 見えている所のまん中は、正面より何度下か
   let seenFov = L.SKY_FOV; // 見えている所の、上下の広さ（度）
   let fit = 1; // 外から見るときの半球の大きさ（1 = 画面いっぱい）。見出しや説明の枠をよける分だけ小さくする
@@ -194,8 +196,8 @@ export function createHumanView(stage, el) {
       camera.rotation.order = 'YXZ';
       camera.rotation.set(pitch * RAD, yaw * RAD, 0);
     } else {
-      const a = yaw * RAD;
-      camera.position.set((Math.sin(a) * 124) / fit, 62 / fit, (Math.cos(a) * 124) / fit);
+      const c = L.domeCamera(yaw, tilt, 138.6 / fit / zoom);
+      camera.position.set(c.x, c.y, c.z);
       camera.lookAt(0, 5, 0);
     }
     stage.requestRender();
@@ -243,16 +245,18 @@ export function createHumanView(stage, el) {
   }
   let turning = null;
   /** 見る向きを、ゆっくり変える */
-  function turnTo(toYaw, toPitch, animate = true) {
+  function turnTo(toYaw, toPitch, animate = true, toTilt = tilt, toZoom = zoom) {
     if (turning) turning();
     turning = null;
     if (!animate) {
       yaw = toYaw;
       pitch = toPitch;
+      tilt = toTilt;
+      zoom = toZoom;
       placeCamera();
       return;
     }
-    const fromYaw = yaw, fromPitch = pitch;
+    const fromYaw = yaw, fromPitch = pitch, fromTilt = tilt, fromZoom = zoom;
     const dYaw = A.norm180(toYaw - fromYaw);
     let t = 0;
     turning = stage.animate((dt) => {
@@ -260,6 +264,8 @@ export function createHumanView(stage, el) {
       const k = t * t * (3 - 2 * t);
       yaw = fromYaw + dYaw * k;
       pitch = fromPitch + (toPitch - fromPitch) * k;
+      tilt = fromTilt + (toTilt - fromTilt) * k;
+      zoom = fromZoom + (toZoom - fromZoom) * k;
       placeCamera();
       if (t >= 1) {
         yaw = A.norm180(toYaw);
@@ -270,19 +276,29 @@ export function createHumanView(stage, el) {
   }
   function face(key, animate = true) {
     markFacing(key);
-    turnTo(L.FACING_ANGLE[key], pitch, animate);
+    // 外から見るときは、その方角の標準の見方（見下ろす角度・大きさ）へもどる
+    if (inside) turnTo(L.FACING_ANGLE[key], pitch, animate);
+    else turnTo(L.FACING_ANGLE[key], pitch, animate, L.TILT_HOME, 1);
   }
   /** 正面にもどす：いま向いている方角のまま、見上げる角度をもどす */
   function level() {
-    turnTo(L.FACING_ANGLE[appState.facing], L.PITCH_HOME);
+    if (inside) turnTo(L.FACING_ANGLE[appState.facing], L.PITCH_HOME);
+    else turnTo(L.FACING_ANGLE[appState.facing], pitch, true, L.TILT_HOME, 1);
   }
 
-  // ---------- ドラッグで見回す（空を見上げるときだけ） ----------
+  // ---------- ドラッグで見回す（空を見上げるとき）／半球を回す（透明半球で見るとき） ----------
+  const touches = new Map(); // 2本指でつまんで、大きさを変える（透明半球のとき）
+  let pinch = 0;
   let lastFacing = null;
   let drag = null;
   el.addEventListener('pointerdown', (e) => {
-    if (!inside || view.hidden || e.button > 0) return;
+    if (view.hidden || e.button > 0) return;
     if (e.target.closest('button, select, input, #inset, #cover, .view-tools, .view-buttons')) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()];
+      pinch = Math.hypot(a.x - b.x, a.y - b.y);
+    }
     if (turning) turning();
     turning = null;
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
@@ -290,15 +306,32 @@ export function createHumanView(stage, el) {
     el.classList.add('dragging');
   });
   el.addEventListener('pointermove', (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2 && !inside) {
+      const [a, b] = [...touches.values()];
+      const now = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch > 0 && now > 0) zoom = L.clampZoom((zoom * now) / pinch);
+      pinch = now;
+      if (drag) { drag.x = e.clientX; drag.y = e.clientY; }
+      placeCamera();
+      return;
+    }
     if (!drag || e.pointerId !== drag.id) return;
-    const perPx = camera.fov / Math.max(1, view.rect.h); // 1px あたりの角度
-    yaw = A.norm180(yaw + (e.clientX - drag.x) * perPx); // 右へ引くと、空が右へ動く（左を見る）
-    pitch = L.clampPitch(pitch + (e.clientY - drag.y) * perPx); // 下へ引くと、見上げる
+    if (inside) {
+      const perPx = camera.fov / Math.max(1, view.rect.h); // 1px あたりの角度
+      yaw = A.norm180(yaw + (e.clientX - drag.x) * perPx); // 右へ引くと、空が右へ動く（左を見る）
+      pitch = L.clampPitch(pitch + (e.clientY - drag.y) * perPx); // 下へ引くと、見上げる
+    } else {
+      // 半球をつかんで回す：右へ引くと半球が右へ回り、下へ引くと上から見下ろす
+      yaw = A.norm180(yaw - (e.clientX - drag.x) * 0.4);
+      tilt = L.clampTilt(tilt + (e.clientY - drag.y) * 0.3);
+    }
     drag.x = e.clientX;
     drag.y = e.clientY;
     placeCamera();
   });
   const endDrag = (e) => {
+    touches.delete(e.pointerId);
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
     el.classList.remove('dragging');
@@ -310,6 +343,12 @@ export function createHumanView(stage, el) {
       setState({ facing: key });
     }
   };
+  el.addEventListener('wheel', (e) => {
+    if (inside || view.hidden || e.target.closest('#inset, #cover, select')) return;
+    e.preventDefault();
+    zoom = L.clampZoom(zoom * Math.exp(-e.deltaY * 0.0015));
+    placeCamera();
+  }, { passive: false });
   el.addEventListener('pointerup', endDrag);
   el.addEventListener('pointercancel', endDrag);
 
@@ -345,7 +384,7 @@ export function createHumanView(stage, el) {
     if (zenith.visible) extras.push({ pos: zenith.position, w: 54, h: 26 });
     if (altLabel.visible) extras.push({ pos: altLabel.position, w: 110, h: 28 });
     if (marks.noon.visible) extras.push({ pos: marks.noon.position, w: 58, h: 26 });
-    for (const key in dirs) extras.push({ pos: dirs[key].position, w: 50, h: 50 });
+    for (const key in dirs) if (dirs[key].visible) extras.push({ pos: dirs[key].position, w: 50, h: 50 });
     stars.frame(camera, view.rect, extras);
     if (!hintEl) return;
     let dir = null;
@@ -384,6 +423,8 @@ export function createHumanView(stage, el) {
     for (const key in dirs) dirs[key].position.copy(inside ? domePoint(DIR_AZ[key], 3.5) : domePoint(DIR_AZ[key], 0, DOME_R + 5));
     el.classList.toggle('sky', inside);
     if (!inside) pitch = L.PITCH_HOME;
+    tilt = L.TILT_HOME;
+    zoom = 1;
     yaw = L.FACING_ANGLE[appState.facing];
     stage.relayout(); // 視野が変わる
   }
@@ -412,6 +453,8 @@ export function createHumanView(stage, el) {
       if (turning) turning();
       turning = null;
       pitch = L.PITCH_HOME;
+      tilt = L.TILT_HOME;
+      zoom = 1;
       yaw = L.FACING_ANGLE[state.facing];
       placeCamera();
       autoLook = true; // 主役が上にはみ出していたら、次に描くときに見上げる
@@ -444,13 +487,16 @@ export function createHumanView(stage, el) {
     // 星の通り道を出しているときは、太陽の印を消して見やすくする
     const sunMode = state.mode === 'diurnal' || state.mode === 'season';
     const sunMarks = !state.hidden.labels && !d.tracked && sunMode;
-    for (const m in marks) marks[m].visible = marksOn[m] && sunMarks;
+    for (const m in marks) marks[m].visible = marksOn[m] && sunMarks && state.show.sunPath;
     view.hidden = state.hidden.human;
-    zenith.visible = (d.culm.alt < 72 || !!d.tracked) && state.track !== 'marker'; // 南中の印や、問題の星の札と重なるときは消す
+    zenith.visible = (d.culm.alt < 72 || !!d.tracked) && state.track !== 'marker' && state.show.zenith;
+    meridian.visible = !inside && state.show.zenith;
+    meridianThin.visible = inside && state.show.zenith;
+    for (const key in dirs) dirs[key].visible = state.show.hdirs; // 南中の印や、問題の星の札と重なるときは消す
 
     // 高度の線
-    if (pathMesh) pathMesh.visible = sunMode; // 太陽の1日の通り道は、日周運動と季節のモードだけ
-    const showAngle = up && p.alt > 1 && !state.hidden.numbers && !d.tracked && sunMode;
+    if (pathMesh) pathMesh.visible = sunMode && state.show.sunPath; // 太陽の1日の通り道は、日周運動と季節のモードだけ
+    const showAngle = up && p.alt > 1 && !state.hidden.numbers && !d.tracked && sunMode && state.show.altitude;
     altLine.visible = altLabel.visible = showAngle;
     if (showAngle) {
       const pos = altGeo.attributes.position;
@@ -469,7 +515,7 @@ export function createHumanView(stage, el) {
         for (let i = 1; i < ALT_N - 1; i++) pos.setXYZ(i, 0, 0.2, 0);
         pos.setXYZ(ALT_N - 1, f.x, 0.2, f.z);
         // 札は線のとちゅうの、画面で右どなりに置く（奥にある方位の丸や、線そのものと重ならないように）
-        const a = L.FACING_ANGLE[state.facing] * RAD;
+        const a = yaw * RAD; // いま見ている向きで、画面の右
         altLabel.position.copy(s).multiplyScalar(0.42);
         altLabel.position.x += Math.cos(a) * 21;
         altLabel.position.z -= Math.sin(a) * 21;
@@ -477,7 +523,7 @@ export function createHumanView(stage, el) {
       pos.needsUpdate = true;
       setText(altLabel, '高度 ' + p.alt.toFixed(1) + '°');
     }
-    sunLabel.visible = !state.hidden.labels && up;
+    sunLabel.visible = !state.hidden.labels && up && state.show.names;
     setText(youLabel, 'あなた（' + place.name + '）');
 
     // 画面の外にあるとき「○○は上 ↑」を出す相手。月・金星のモードは、あとから setTarget で入れかえる
@@ -496,7 +542,9 @@ export function createHumanView(stage, el) {
   }
 
   const api = {
-    view, scene, update, domePoint, labelPoint, level, setDim,
+    view, scene, update, domePoint, labelPoint, level, setDim, face,
+    /** いまの見方（確認用） */
+    getLook: () => ({ yaw, pitch, tilt, zoom, inside }),
     /** 中から見ているか */
     isInside: () => inside,
     /** 印の大きさの倍率（中から見るときは小さく） */

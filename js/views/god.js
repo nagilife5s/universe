@@ -1,11 +1,11 @@
 // 神目線（宇宙から見る）：太陽・公転軌道・自転する地球・「あなた」・時刻帯
-import { makeLabel, setText } from '../renderer.js?v=0.9.4';
-import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.9.4';
-import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.9.4';
-import { createSpaceStars } from '../objects/sky.js?v=0.9.4';
-import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.9.4';
-import * as A from '../astro.js?v=0.9.4';
-import { getPlace } from '../state.js?v=0.9.4';
+import { makeLabel, setText } from '../renderer.js?v=0.10.2';
+import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.10.2';
+import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.10.2';
+import { createSpaceStars } from '../objects/sky.js?v=0.10.2';
+import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.10.2';
+import * as A from '../astro.js?v=0.10.2';
+import { getPlace } from '../state.js?v=0.10.2';
 
 const THREE = window.THREE;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -34,7 +34,7 @@ export function createGodView(stage, el) {
   const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: coronaTexture(), ...additive }));
   corona.scale.set(SUN_R * 11, SUN_R * 11, 1);
   sun.add(corona, glow);
-  const sunLabel = makeLabel('太陽', 'tag sun');
+  const sunLabel = makeLabel('太陽', 'tag sun body');
   sunLabel.position.set(0, -SUN_R - 3, 0);
   sun.add(sunLabel);
   scene.add(sun);
@@ -64,7 +64,7 @@ export function createGodView(stage, el) {
   axisLabel.position.set(0, EARTH_R * 1.75, 0);
   earth.add(axisLabel);
 
-  const earthLabel = makeLabel('地球', 'tag');
+  const earthLabel = makeLabel('地球', 'tag body');
   scene.add(earthLabel);
 
   // --- あなた（観測者） ---
@@ -190,7 +190,7 @@ export function createGodView(stage, el) {
   // ---------- 状態 → 画面 ----------
   const basis = new THREE.Matrix4();
   const up = new THREE.Vector3(0, 1, 0);
-  const flags = { atPole: false, hideLabels: false, showBands: true, hideDirs: false, simple: false, farBands: false };
+  const flags = { atPole: false, hideLabels: false, showBands: true, hideDirs: false, simple: false, farBands: false, show: {} };
 
   function update(state, d) {
     const T = d.T;
@@ -251,7 +251,9 @@ export function createGodView(stage, el) {
 
     flags.atPole = d.atPole;
     flags.hideLabels = state.hidden.labels;
-    flags.showBands = !state.hidden.timeBands && !state.hidden.labels;
+    flags.showBands = !state.hidden.timeBands && !state.hidden.labels && state.show.bands;
+    flags.show = state.show; // 「表示」メニュー
+    axis.visible = state.show.axis;
     flags.hideDirs = state.hidden.dirs || state.mode === 'moon';
     flags.simple = state.mode === 'moon'; // 月のモードでは、地球のまわりの文字をへらす
     spaceStars.update(state);
@@ -266,12 +268,12 @@ export function createGodView(stage, el) {
     tmpN.copy(tmpP).sub(earth.position).normalize();
     const facing = tmpN.dot(tmpV.copy(tmpP).sub(camera.position).normalize()) < 0.15;
     const near = camera.position.distanceTo(earth.position) < 95;
-    youLabel.visible = facing && near && !flags.hideLabels;
-    const showDirs = facing && near && !flags.atPole && !flags.hideLabels && !flags.hideDirs;
+    youLabel.visible = facing && near && !flags.hideLabels && flags.show.you;
+    const showDirs = facing && near && !flags.atPole && !flags.hideLabels && !flags.hideDirs && flags.show.dirs4;
     for (const k in dirLabels) dirLabels[k].visible = showDirs;
-    axisLabel.visible = near && !flags.hideDirs && !flags.simple; // 方位を考える問題では、地軸の文字が手がかりになるので消す
-    rays.visible = near;
-    rayLabel.visible = near && !flags.simple;
+    axisLabel.visible = near && !flags.hideDirs && !flags.simple && flags.show.axis; // 方位を考える問題では、地軸の文字が手がかりになるので消す
+    rays.visible = near && flags.show.rays;
+    rayLabel.visible = near && !flags.simple && flags.show.rays;
     earthLabel.visible = !near;
     for (const k in bands) bands[k].visible = (near || flags.farBands) && flags.showBands;
   };
