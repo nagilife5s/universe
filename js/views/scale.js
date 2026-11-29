@@ -3,12 +3,12 @@
 // しくみ：カメラは動かさず、画面の中心から端までの距離 R（km）を変える。
 //   z = log10(R)。ものは大きさの段（レイヤー）ごとにまとめ、「その段の単位 ÷ R」でちぢめて描く。
 //   小さすぎる段・大きすぎる段は消す。中心は、はじめは地球。太陽系が見える広さになると、太陽へ移る。
-import { makeLabel } from '../renderer.js?v=0.7.8';
-import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture } from '../objects/textures.js?v=0.7.8';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.7.8';
-import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.7.8';
-import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.7.8';
-import * as A from '../astro.js?v=0.7.8';
+import { makeLabel } from '../renderer.js?v=0.7.12';
+import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture } from '../objects/textures.js?v=0.7.12';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.7.12';
+import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.7.12';
+import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.7.12';
+import * as A from '../astro.js?v=0.7.12';
 
 const THREE = window.THREE;
 const VIEW_R = 85; // 画面の中心から上のはしまでが、3Dの中では約85（カメラの位置と視野で決まる）
@@ -92,7 +92,7 @@ export function createScaleView(stage, el) {
     return layer;
   }
   /** 印：at は「その段の単位」での位置。size は画面上の大きさ（0 なら点なし） */
-  function addMarker({ at, unitKm, range, text = '', cls = 'tag', color = 0xffffff, size = 5, tex = dotTex, labelY = 0 }) {
+  function addMarker({ at, unitKm, range, text = '', cls = 'tag', color = 0xffffff, size = 5, tex = dotTex, labelY = 0, labelX = 0 }) {
     const obj = new THREE.Group();
     let sprite = null;
     if (size > 0) {
@@ -106,6 +106,7 @@ export function createScaleView(stage, el) {
     if (text) {
       label = makeLabel(text, cls);
       label.position.y = labelY || size * 0.5 + 4;
+      label.position.x = labelX; // 札を横へずらす（近くの札と重ならないように）
       obj.add(label);
     }
     scene.add(obj);
@@ -195,14 +196,17 @@ export function createScaleView(stage, el) {
       addMarker({
         at: at[key], unitKm: KM_PER_LY, range, color: s.color, size: Math.max(2.6, 5.4 - s.mag),
         text: STAR_LABELS[key] || '', cls: 'tag mini star',
+        // 遠い星の名前は左へ、星座の名前は右へ分けて置く（「星座の星」の広さで重なるため）
+        labelX: far >= 400 ? -30 : 0, labelY: far >= 400 ? 1 : 0,
       });
     }
     // 星座の線（地球から見た形。横から見ると、ばらばら）
     const seg = [];
+    const NAME_Y = { orion: 7, cassiopeia: 4, dipper: -11, crux: 4 };
     for (const key of ['orion', 'cassiopeia', 'dipper', 'crux']) {
       for (const [a, b] of CONSTELLATIONS[key].lines) if (at[a] && at[b]) seg.push(at[a], at[b]);
       const c = CONSTELLATIONS[key];
-      if (at[c.label]) addMarker({ at: at[c.label], unitKm: KM_PER_LY, range: [15.2, 15.7, 16.9, 17.4], text: c.name, cls: 'tag star', size: 0, labelY: 9 });
+      if (at[c.label]) addMarker({ at: at[c.label], unitKm: KM_PER_LY, range: [15.2, 15.7, 16.9, 17.4], text: c.name, cls: 'tag star', size: 0, labelX: 20, labelY: NAME_Y[key] });
     }
     L.add(new THREE.LineSegments(
       new THREE.BufferGeometry().setFromPoints(seg),

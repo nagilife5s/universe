@@ -1,10 +1,10 @@
 // 年周運動モード：地球が公転すると、同じ時刻に見える星座が変わる。黄道十二星座
-import { labelKit, registry, setText } from './kit.js?v=0.7.8';
-import { annualNumbers } from './annual-numbers.js?v=0.7.8';
-import { glowTexture } from '../objects/textures.js?v=0.7.8';
-import { ORBIT_R, DOME_R, YOU_COLOR } from '../constants.js?v=0.7.8';
-import { state, setState } from '../state.js?v=0.7.8';
-import * as A from '../astro.js?v=0.7.8';
+import { labelKit, registry, setText } from './kit.js?v=0.7.12';
+import { annualNumbers } from './annual-numbers.js?v=0.7.12';
+import { glowTexture } from '../objects/textures.js?v=0.7.12';
+import { ORBIT_R, DOME_R, YOU_COLOR } from '../constants.js?v=0.7.12';
+import { state, setState } from '../state.js?v=0.7.12';
+import * as A from '../astro.js?v=0.7.12';
 
 const THREE = window.THREE;
 const ZODIAC_R = 96; // 神目線で、黄道十二星座の名前を置く半径
@@ -120,13 +120,17 @@ export function createAnnualMode({ god, human }) {
 
     // 人目線：星座の位置（黄道の上）
     const night = 1 - d.dayK;
+    const tags = [];
+    if (d.tracked && d.body.alt > 0) tags.push(human.domePoint(d.body.az, d.body.alt));
+    if (st.ghost && st.revealed && st.ghost.alt > 0) tags.push(human.domePoint(st.ghost.az, st.ghost.alt));
     hZodiac.forEach((z, i) => {
       const p = A.eclipticAltAz(A.zodiacCenter(i), 0, d.T, d.lat);
       const up = p.alt > 2;
       z.s.visible = up;
-      z.l.visible = up && labelsOn;
+      z.s.position.copy(human.domePoint(p.az, Math.max(0, p.alt), DOME_R * 0.995));
+      // 問題の星の札（南中していた星・はじめの位置）の近くでは、名前を出さない
+      z.l.visible = up && labelsOn && !tags.some((t) => t.angleTo(z.s.position) < 0.33);
       if (!up) return;
-      z.s.position.copy(human.domePoint(p.az, p.alt, DOME_R * 0.995));
       z.s.material.opacity = Math.max(0.25, night);
       z.l.position.copy(human.domePoint(p.az, p.alt, DOME_R + 3));
       z.l.element.classList.toggle('dim', night < 0.4); // 昼は見えない
@@ -148,7 +152,7 @@ export function createAnnualMode({ god, human }) {
     }
     eclGeo.setDrawRange(0, n * 2);
     eclGeo.attributes.position.needsUpdate = true;
-    eclLabel.visible = labelsOn && !!best;
+    eclLabel.visible = labelsOn && !!best && !d.tracked; // 星を追っている問題では、星の札を優先する
     if (best) eclLabel.position.copy(human.domePoint(best.az + 14, best.alt, DOME_R + 6));
   }
 

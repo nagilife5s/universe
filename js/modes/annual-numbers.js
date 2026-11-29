@@ -1,5 +1,5 @@
 // 年周運動の数値パネル（画面を使わない計算だけ。テストできるように分けてある）
-import * as A from '../astro.js?v=0.7.8';
+import * as A from '../astro.js?v=0.7.12';
 
 export function annualNumbers(d) {
   const sIdx = A.southZodiac(d.T);

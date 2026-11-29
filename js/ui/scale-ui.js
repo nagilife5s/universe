@@ -1,6 +1,6 @@
 // 「宇宙の広さ」モードの操作パネル
-import { state, setState, subscribe } from '../state.js?v=0.7.8';
-import { Z_MIN, Z_MAX, STOPS, captionFor, formatDistance, formatLightTime } from '../data/cosmos.js?v=0.7.8';
+import { state, setState, subscribe } from '../state.js?v=0.7.12';
+import { Z_MIN, Z_MAX, STOPS, captionFor, formatDistance, formatLightTime } from '../data/cosmos.js?v=0.7.12';
 
 const $ = (id) => document.getElementById(id);
 const clampZ = (z) => Math.max(Z_MIN, Math.min(Z_MAX, z));

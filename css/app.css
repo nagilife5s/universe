@@ -369,4 +369,11 @@ body.time-locked .mode-row { pointer-events: none; opacity: 0.45; }
   #inset .col.light { flex-direction: column; gap: 2px; }
   .mode-row .sep { display: none; }
   body.mode-scale #btn-big { margin-left: auto; }
+  /* 縦長で「大きく」：上と下を小さめにして、2つのビューの場所を残す */
+  body.big #bar { --s: 1; }
+  body.big #header { gap: 8px; }
+  body.big #problem { max-width: 180px; }
+  body.big #clock { padding: 0 10px; gap: 8px; }
+  body.big #clock-date { font-size: 18px; }
+  body.big #clock-time { font-size: 32px; }
 }

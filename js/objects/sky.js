@@ -1,9 +1,9 @@
 // 星と星座。神目線では遠くの宇宙に、人目線では半球の上に描く
-import { makeLabel } from '../renderer.js?v=0.7.8';
-import { glowTexture } from './textures.js?v=0.7.8';
-import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.7.8';
-import { STAR_SPHERE_R } from '../constants.js?v=0.7.8';
-import * as A from '../astro.js?v=0.7.8';
+import { makeLabel } from '../renderer.js?v=0.7.12';
+import { glowTexture } from './textures.js?v=0.7.12';
+import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.7.12';
+import { STAR_SPHERE_R } from '../constants.js?v=0.7.12';
+import * as A from '../astro.js?v=0.7.12';
 
 const THREE = window.THREE;
 const ORION_NAMES = ['betelgeuse', 'rigel']; // オリオン座を追うときだけ名前を出す星
@@ -128,6 +128,7 @@ export function createDomeStars(scene, domePoint, R) {
   }
 
   const pos = {};
+  const NEAR_TAG = 0.33; // 札どうしが重なると見なす角度（約19°）
   function update(state, d) {
     const show = state.showStars;
     const lat = d.lat;
@@ -150,10 +151,14 @@ export function createDomeStars(scene, domePoint, R) {
       if (label) {
         const named = (key === 'polaris' && (nightK > 0.4 || state.track === 'polaris'))
           || (state.track === 'orion' && ORION_NAMES.includes(key));
-        label.visible = labelsOn && up && named;
+        label.visible = labelsOn && up && named && !(state.track === 'marker' && state.marker && pos[key] && pos[key].angleTo(domePoint(d.body.az, Math.max(0, d.body.alt), R)) < NEAR_TAG);
         if (up) label.position.copy(domePoint(p.az, p.alt + (s.labelUp || 0), R + 2.5));
       }
     }
+    // 問題の「南中していた星」「はじめの位置」の札の近くでは、星座の名前を出さない（札が重なって読めなくなるため）
+    const mk = state.track === 'marker' && state.marker && show && d.body.alt > 0 ? domePoint(d.body.az, d.body.alt, R) : null;
+    const gh = state.ghost && state.revealed && show && state.ghost.alt > 0 ? domePoint(state.ghost.az, state.ghost.alt, R) : null;
+    const crowded = (v) => (!!mk && v.angleTo(mk) < NEAR_TAG) || (!!gh && v.angleTo(gh) < NEAR_TAG);
     // 星座の線（両はしが地平線より上のときだけ）
     const arr = lineGeo.attributes.position.array;
     let n = 0;
@@ -169,7 +174,7 @@ export function createDomeStars(scene, domePoint, R) {
         const lp = pos[c.label];
         const mine = c.track && c.track === state.track; // いま通り道を出している星座
         // 昼は名前を出さない（追っている星座だけ出す）
-        label.visible = labelsOn && !!lp && (nightK > 0.4 || mine);
+        label.visible = labelsOn && !!lp && (nightK > 0.4 || mine) && !(lp && crowded(lp));
         label.element.classList.toggle('dim', d.tracked !== null && !mine);
         if (lp) label.position.copy(lp).multiplyScalar(1.12);
       }
@@ -197,7 +202,9 @@ export function createDomeStars(scene, domePoint, R) {
     if (ghost.visible) {
       ghost.position.copy(domePoint(g.az, g.alt, R * 0.99));
       ghost.lookAt(0, 0, 0);
-      ghostLabel.position.copy(domePoint(g.az, g.alt - 5, R + 2));
+      // 動いた星の札と重ならないよう、印の下・星から遠い側へずらして置く
+      const away = d.tracked ? (A.norm180(g.az - d.body.az) >= 0 ? 1 : -1) : 0;
+      ghostLabel.position.copy(domePoint(g.az + away * 12, g.alt - 9, R + 2));
     }
   }
   return { update };

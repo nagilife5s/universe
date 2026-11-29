@@ -1,10 +1,10 @@
 // 人目線（地上から見る）：透明半球を外から見る。地球は止まっていると約束して、太陽が動く
-import { makeLabel, setText } from '../renderer.js?v=0.7.8';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.7.8';
-import { skyMaterial } from '../objects/materials.js?v=0.7.8';
-import * as A from '../astro.js?v=0.7.8';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.7.8';
-import { createDomeStars } from '../objects/sky.js?v=0.7.8';
+import { makeLabel, setText } from '../renderer.js?v=0.7.12';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.7.12';
+import { skyMaterial } from '../objects/materials.js?v=0.7.12';
+import * as A from '../astro.js?v=0.7.12';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.7.12';
+import { createDomeStars } from '../objects/sky.js?v=0.7.12';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -260,7 +260,7 @@ export function createHumanView(stage, el) {
     const sunMarks = !state.hidden.labels && !d.tracked && (state.mode === 'diurnal' || state.mode === 'season');
     for (const m in marks) marks[m].visible = marksOn[m] && sunMarks;
     view.hidden = state.hidden.human;
-    zenith.visible = d.culm.alt < 72 || !!d.tracked; // 南中の印と重なるときは消す
+    zenith.visible = (d.culm.alt < 72 || !!d.tracked) && state.track !== 'marker'; // 南中の印や、問題の星の札と重なるときは消す
 
     // 高度の線
     const sunMode = state.mode === 'diurnal' || state.mode === 'season';
