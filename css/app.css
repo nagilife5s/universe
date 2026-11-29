@@ -95,7 +95,23 @@ button:disabled, input:disabled, select:disabled { opacity: 0.45; cursor: not-al
 .view-title b { font-size: calc(21px * var(--s)); }
 .view-title small { font-size: calc(13px * var(--s)); color: var(--sub); }
 .view-buttons { position: absolute; left: 12px; bottom: 10px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.view-tools { position: absolute; top: 10px; right: 12px; z-index: 3; display: flex; gap: 6px; }
+.view-tools { position: absolute; top: 10px; right: 12px; z-index: 3; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#human .view-tools { max-width: calc(100% - 150px * var(--s) - 24px); }
+
+/* ---------- 人目線「空を見上げる」：ドラッグで見回す ---------- */
+#human.sky { cursor: grab; touch-action: none; }
+#human.sky.dragging { cursor: grabbing; }
+#human.sky .label.dir { font-size: calc(22px * var(--s)); }
+/* 画面の外にある天体の向き（「太陽は上 ↑」）。押すと、そちらを向く */
+#look-hint {
+  position: absolute; z-index: 3; background: linear-gradient(180deg, #ffb84a, #ff8a3c); border-color: #ffd08a; color: #2a1500;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+#look-hint[data-dir="up"] { top: calc(66px * var(--s)); left: 50%; transform: translateX(-50%); }
+#look-hint[data-dir="down"] { top: 58%; left: 50%; transform: translateX(-50%); }
+#look-hint[data-dir="left"] { top: 42%; left: 12px; }
+#look-hint[data-dir="right"] { top: 42%; right: 12px; }
+body.cover-human #look-hint { display: none; }
 .view-note {
   position: absolute; right: 12px; bottom: 12px; z-index: 2; pointer-events: none; max-width: 46%;
   font-size: calc(13px * var(--s)); color: var(--sub); text-align: right; text-shadow: 0 0 4px #000, 0 0 2px #000;
@@ -359,6 +375,9 @@ body.time-locked .mode-row { pointer-events: none; opacity: 0.45; }
   body.big #bar { --s: 1.1; gap: 4px; }
   body.big #bar .row { gap: 10px; row-gap: 4px; }
   body.big .num { min-width: 0; padding: 1px 8px; }
+  /* 人目線の下のボタンが1行に入るように */
+  body.big #human .view-buttons .hint { display: none; }
+  body.big #human .view-buttons .chip { padding: 4px 9px; }
   body.big #inset, body.big .legend { --s: 1.08; }
   body.big #inset { bottom: calc(40px * 1.3 + 16px); }
 }

@@ -1,9 +1,10 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES } from '../state.js?v=0.7.12';
-import { derive } from '../derive.js?v=0.7.12';
-import { TRACKS } from '../data/stars.js?v=0.7.12';
-import * as A from '../astro.js?v=0.7.12';
-import { registry } from '../modes/kit.js?v=0.7.12';
+import { state, setState, subscribe, PLACES } from '../state.js?v=0.8.7';
+import { derive } from '../derive.js?v=0.8.7';
+import { TRACKS } from '../data/stars.js?v=0.8.7';
+import * as A from '../astro.js?v=0.8.7';
+import { registry } from '../modes/kit.js?v=0.8.7';
+import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.8.7';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
@@ -13,7 +14,7 @@ const hm = (hours) => {
 };
 const deg = (v) => v.toFixed(1) + '°';
 
-export function setupControls({ stage, god }) {
+export function setupControls({ stage, god, human }) {
   const time = $('time');
   const place = $('place');
   const track = $('track');
@@ -74,6 +75,23 @@ export function setupControls({ stage, god }) {
   }
   for (const b of speedButtons) b.addEventListener('click', () => setState({ speed: Number(b.dataset.speed) }));
 
+  // ---- 再生前にもどす：再生を始める直前の状態を覚えておく ----
+  let snapshot = null;
+  let wasPlaying = false;
+  $('btn-undo').addEventListener('click', () => {
+    if (!canRestore(snapshot, state)) return;
+    const patch = restorePatch(snapshot);
+    snapshot = null;
+    setState(patch);
+  });
+  function syncUndo() {
+    if (state.playing && !wasPlaying) snapshot = takeSnapshot(state); // 再生が始まった（まだ動いていない）
+    wasPlaying = state.playing;
+    if (snapshot && (snapshot.mode !== state.mode || snapshot.problem !== state.problem)) snapshot = null;
+    const show = canRestore(snapshot, state);
+    if ($('btn-undo').hidden === show) $('btn-undo').hidden = !show;
+  }
+
   // ---- 日付・観測地 ----
   for (const b of dateButtons) {
     b.addEventListener('click', () => {
@@ -112,6 +130,9 @@ export function setupControls({ stage, god }) {
   }
   god.onCameraChange(markCam);
   $('btn-big').addEventListener('click', () => setState({ big: !state.big }));
+  // 人目線の見方：空を見上げる（あなたの目で見た空）／透明半球で見る（外から見た図）
+  $('btn-view').addEventListener('click', () => setState({ humanView: state.humanView === 'dome' ? 'sky' : 'dome' }));
+  $('btn-level').addEventListener('click', () => human.level());
 
   // ---- 星 ----
   $('btn-stars').addEventListener('click', () => setState({ showStars: !state.showStars }));
@@ -257,6 +278,11 @@ export function setupControls({ stage, god }) {
       $('btn-big').classList.toggle('on', state.big);
       stage.requestRender();
     }
+    const dome = state.humanView === 'dome';
+    set('btn-view', dome ? '空を見上げる' : '透明半球で見る');
+    set('human-sub', dome ? '透明半球を外から見た図' : 'あなたの目で見た空');
+    if ($('btn-level').hidden !== dome) $('btn-level').hidden = dome;
+    syncUndo();
     syncPlay();
   }
   subscribe(render);

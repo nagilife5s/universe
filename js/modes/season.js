@@ -1,10 +1,10 @@
 // 季節の変化モード：地軸の傾きで、南中高度と昼の長さが変わる。光の当たり方、東京とヤクーツク
-import { labelKit, registry, setText } from './kit.js?v=0.7.12';
-import { plainTexture } from '../objects/textures.js?v=0.7.12';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.7.12';
-import { seasonInset } from './season-inset.js?v=0.7.12';
-import { ORBIT_R, DOME_R } from '../constants.js?v=0.7.12';
-import * as A from '../astro.js?v=0.7.12';
+import { labelKit, registry, setText } from './kit.js?v=0.8.7';
+import { plainTexture } from '../objects/textures.js?v=0.8.7';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.8.7';
+import { seasonInset } from './season-inset.js?v=0.8.7';
+import { ORBIT_R, DOME_R } from '../constants.js?v=0.8.7';
+import * as A from '../astro.js?v=0.8.7';
 
 const THREE = window.THREE;
 const E = A.OBLIQUITY;
@@ -61,7 +61,8 @@ export function createSeasonMode({ god, human }) {
   const hLabels = PATHS.map((p) => kit.make(p.name, 'tag mini', human.scene));
   let pathKey = '';
   function rebuildPaths(lat) {
-    const key = lat.toFixed(2);
+    const thin = human.isInside(); // 中から見るときは線が近いので、細くする
+    const key = lat.toFixed(2) + '|' + thin;
     if (key === pathKey) return;
     pathKey = key;
     while (hGroup.children.length) {
@@ -78,12 +79,15 @@ export function createSeasonMode({ god, human }) {
       if (closed) pts.pop();
       const curve = new THREE.CatmullRomCurve3(pts, closed);
       const mesh = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, Math.max(32, pts.length * 2), 0.2, 5, closed),
+        new THREE.TubeGeometry(curve, Math.max(32, pts.length * 2), thin ? 0.1 : 0.2, 5, closed),
         new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.85 })
       );
       hGroup.add(mesh);
       const c = A.culmination(lat, p.dec);
-      hLabels[i].position.copy(human.domePoint((c.side === 'N' ? 0 : 180) + 22, Math.max(4, c.alt - 3), DOME_R + 3));
+      // 中から見るときは、通り道の少し西側（南中の右どなり）の線の上に書く
+      const off = thin ? 26 / Math.max(0.35, Math.cos((c.alt * Math.PI) / 180)) : 22;
+      hLabels[i].position.copy(thin ? human.domePoint((c.side === 'N' ? 0 : 180) + Math.min(off, 70), Math.max(5, c.alt - (thin ? 7 : 3)))
+        : human.domePoint((c.side === 'N' ? 0 : 180) + 22, Math.max(4, c.alt - 3), DOME_R + 3));
     });
   }
 

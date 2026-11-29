@@ -1,10 +1,10 @@
 // 問題モード：問題を選ぶ → 状況をセット → 予想 → 「予想したら確かめる」で表示
-import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.7.12';
-import { PROBLEMS, findProblem } from '../data/problems.js?v=0.7.12';
-import { getTracked } from '../derive.js?v=0.7.12';
-import * as A from '../astro.js?v=0.7.12';
+import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.8.7';
+import { PROBLEMS, findProblem } from '../data/problems.js?v=0.8.7';
+import { getTracked } from '../derive.js?v=0.8.7';
+import * as A from '../astro.js?v=0.8.7';
 
-import { setText } from '../renderer-text.js?v=0.7.12';
+import { setText } from '../renderer-text.js?v=0.8.7';
 
 const $ = (id) => document.getElementById(id);
 
@@ -112,6 +112,13 @@ export function setupProblems({ god, stage }) {
     stopStep = cancel;
   });
 
+  $('btn-restart').addEventListener('click', () => {
+    const p = findProblem(state.problem);
+    if (!p) return;
+    stopStepping();
+    setState({ T: A.makeT(p.date[0], p.date[1], p.hour), playing: false });
+  });
+
   const cover = $('cover');
   const humanTools = [...document.querySelectorAll('#human .view-tools, #human .view-buttons')];
   const modeRows = [...document.querySelectorAll('.mode-row')];
@@ -127,7 +134,10 @@ export function setupProblems({ god, stage }) {
     for (const el of humanTools) el.inert = covered; // かくれている間は、裏のボタンに Tab で入れない
     for (const el of modeRows) el.inert = state.timeLocked; // 固定中は、月・金星のスライダーをキーボードでも動かせない
     if (select.value !== (p ? p.id : '')) select.value = p ? p.id : '';
-    if (!p) return;
+    if (!p) {
+      $('btn-restart').hidden = true;
+      return;
+    }
     setText($('problem-id'), '問題 ' + p.id);
     setText($('problem-text'), state.revealed ? p.answer : p.text);
     $('problem-text').classList.toggle('answer', state.revealed);
@@ -135,6 +145,9 @@ export function setupProblems({ god, stage }) {
     const step = $('btn-step');
     step.hidden = !(state.revealed && p.step);
     if (p.step) setText(step, stepLabel(p.step));
+    // 進めたあと、問題を開いたときの日時にもどせる（はじめの位置の印と合う）
+    const moved = Math.abs(state.T - A.makeT(p.date[0], p.date[1], p.hour)) > 1e-6;
+    $('btn-restart').hidden = !(state.revealed && moved);
   }
   subscribe(render);
   render();

@@ -1,11 +1,11 @@
 // URL と状態の同期。問題は #q=06-2 だけ（答えは入れない）。
 // 自由操作は #mode=diurnal&date=12-22&t=14:00&place=tokyo&face=S&track=orion
-import { state, setState, subscribe, PLACES, MODES } from '../state.js?v=0.7.12';
-import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.7.12';
-import { TRACKS } from '../data/stars.js?v=0.7.12';
-import { findProblem } from '../data/problems.js?v=0.7.12';
-import { openProblem } from './problem.js?v=0.7.12';
-import * as A from '../astro.js?v=0.7.12';
+import { state, setState, subscribe, PLACES, MODES } from '../state.js?v=0.8.7';
+import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.8.7';
+import { TRACKS } from '../data/stars.js?v=0.8.7';
+import { findProblem } from '../data/problems.js?v=0.8.7';
+import { openProblem } from './problem.js?v=0.8.7';
+import * as A from '../astro.js?v=0.8.7';
 
 export function buildHash() {
   if (state.problem) return '#q=' + state.problem;
@@ -21,6 +21,7 @@ export function buildHash() {
     'place=' + state.place,
     'face=' + state.facing,
   ];
+  if (state.humanView === 'dome') parts.push('view=dome'); // 標準（空を見上げる）のときは書かない
   if (state.showStars && TRACKS[state.track] && state.track !== 'none') parts.push('track=' + state.track);
   return '#' + parts.join('&') + extra;
 }
@@ -58,6 +59,8 @@ export function parseHash(hash, nowT) {
   }
   if (PLACES[params.get('place')]) patch.place = params.get('place');
   if (['S', 'E', 'N', 'W'].includes(params.get('face'))) patch.facing = params.get('face');
+  if (params.get('view') === 'dome') patch.humanView = 'dome';
+  else if (params.get('view') === 'sky') patch.humanView = 'sky';
   const track = params.get('track');
   if (track && TRACKS[track] && track !== 'none') {
     patch.track = track;

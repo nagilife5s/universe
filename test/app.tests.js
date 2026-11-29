@@ -1,16 +1,18 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.7.12';
-import { PROBLEMS } from '../js/data/problems.js?v=0.7.12';
-import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.7.12';
-import { derive, getTracked } from '../js/derive.js?v=0.7.12';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.7.12';
-import * as A from '../js/astro.js?v=0.7.12';
-import * as C from '../js/data/cosmos.js?v=0.7.12';
-import { insetPlan } from '../js/ui/inset.js?v=0.7.12';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.7.12';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.7.12';
-import { stepTarget, stepLabel } from '../js/ui/problem.js?v=0.7.12';
-import { MODE_CAM, NOTHING_HIDDEN } from '../js/state.js?v=0.7.12';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.8.7';
+import { PROBLEMS } from '../js/data/problems.js?v=0.8.7';
+import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.8.7';
+import { derive, getTracked } from '../js/derive.js?v=0.8.7';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.8.7';
+import * as A from '../js/astro.js?v=0.8.7';
+import * as C from '../js/data/cosmos.js?v=0.8.7';
+import { insetPlan } from '../js/ui/inset.js?v=0.8.7';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.8.7';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.8.7';
+import { stepTarget, stepLabel } from '../js/ui/problem.js?v=0.8.7';
+import { MODE_CAM, NOTHING_HIDDEN } from '../js/state.js?v=0.8.7';
+import * as L from '../js/views/look.js?v=0.8.7';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.8.7';
 
 export function runAppTests() {
   const results = [];
@@ -180,6 +182,61 @@ export function runAppTests() {
   ok('観測できる宇宙より外の距離は「465億光年より外」', C.formatDistance(7.5e10 * C.KM_PER_LY) === '約 465億 光年より外', C.formatDistance(7.5e10 * C.KM_PER_LY));
   ok('「宇宙全体」のボタンは、観測できる宇宙が画面に入る広さ', Math.pow(10, C.STOPS[C.STOPS.length - 1].z) > C.UNIVERSE_LY * C.KM_PER_LY
     && Math.pow(10, C.STOPS[C.STOPS.length - 1].z) < C.UNIVERSE_LY * C.KM_PER_LY * 1.4);
+
+  // --- 人目線「空を見上げる」：見る向き ---
+  ok('人目線の標準は「空を見上げる」', state.humanView === 'sky');
+  ok('向く方角：南=0、東=左へ90、西=右へ90、北=180', L.yawFor(180) === 0 && L.yawFor(90) === 90 && L.yawFor(270) === -90 && Math.abs(L.yawFor(0)) === 180);
+  ok('向きから方位にもどせる', [0, 45, 90, 180, 270, 359].every((az) => Math.abs(A.norm180(L.azOf(L.yawFor(az)) - az)) < 1e-9));
+  ok('いちばん近い東西南北', L.nearestFacing(10) === 'S' && L.nearestFacing(80) === 'E' && L.nearestFacing(-100) === 'W' && L.nearestFacing(170) === 'N' && L.nearestFacing(-170) === 'N');
+  ok('見上げる角度は 地面の下〜天頂の先 へ行かない', L.clampPitch(-30) === L.PITCH_MIN && L.clampPitch(120) === 90 && L.clampPitch(45) === 45);
+  ok('正面では、地平線が画面の下のほうに入る', L.PITCH_HOME - L.SKY_FOV / 2 < 0 && L.PITCH_HOME - L.SKY_FOV / 2 > -20);
+  {
+    const H = 90; // 左右の視野
+    ok('南を向いて、南の空30°の天体は画面の中', L.lookHint(0, L.PITCH_HOME, 180, 30, H) === null);
+    ok('夏至の南中の太陽（78°）は「上」', L.lookHint(0, L.PITCH_HOME, 180, 78.4, H) === 'up');
+    ok('南を向くと、西の天体は「右」、東の天体は「左」', L.lookHint(0, L.PITCH_HOME, 270, 20, H) === 'right' && L.lookHint(0, L.PITCH_HOME, 90, 20, H) === 'left');
+    ok('北を向くと、東の天体は「右」（左右が入れかわる）', L.lookHint(180, L.PITCH_HOME, 90, 20, H) === 'right');
+    ok('見上げすぎているとき、低い天体は「下」', L.lookHint(0, 80, 180, 10, H) === 'down');
+    const to = L.lookAtTarget(270, 40);
+    ok('その天体の方を向くと、画面に入る', to.yaw === -90 && L.lookHint(to.yaw, to.pitch, 270, 40, H) === null);
+    ok('主役が見えていれば、見上げる角度は変えない', L.pitchToShow(L.PITCH_HOME, 30, 0, L.SKY_FOV) === L.PITCH_HOME);
+    const p78 = L.pitchToShow(L.PITCH_HOME, 78.4, 0, L.SKY_FOV);
+    ok('主役が上にはみ出すときは、入る所まで見上げる', p78 > L.PITCH_HOME && p78 <= 90 && L.lookHint(0, p78, 180, 78.4, H) === null, String(p78));
+  }
+  ok('URL：透明半球のときだけ view=dome を書く', (() => {
+    setState({ mode: 'diurnal', humanView: 'dome', problem: null });
+    const a = buildHash().includes('view=dome');
+    setState({ humanView: 'sky' });
+    return a && !buildHash().includes('view=');
+  })(), buildHash());
+  ok('URL：view=dome を読む', parseHash('#mode=diurnal&view=dome', 0).humanView === 'dome' && !('humanView' in parseHash('#mode=diurnal', 0)) && !('humanView' in parseHash('#view=xxx', 0)));
+
+  // --- 再生前にもどす ---
+  {
+    setState({ mode: 'diurnal', problem: null, timeLocked: false, playing: false, T: A.makeT(3, 21, 6) });
+    let snap = takeSnapshot(state);
+    ok('再生前：動いていなければ、もどすボタンは出さない', canRestore(snap, state) === false);
+    setState({ playing: true, T: A.makeT(3, 21, 9) });
+    ok('再生前：再生中は、もどすボタンを出さない', canRestore(snap, state) === false);
+    setState({ playing: false });
+    ok('再生前：止めたら、もどせる', canRestore(snap, state) === true);
+    setState(restorePatch(snap));
+    ok('再生前：もどすと、再生を始める前の日時', Math.abs(state.T - A.makeT(3, 21, 6)) < 1e-9 && state.playing === false && canRestore(snap, state) === false);
+    setState({ T: A.makeT(3, 21, 9), mode: 'annual' });
+    ok('再生前：モードが変わったら、もどせない', canRestore(snap, state) === false);
+    setState({ mode: 'moon', moonPhase: 90, T: A.makeT(3, 21, 18) });
+    snap = takeSnapshot(state);
+    setState({ moonPhase: 200 });
+    setState(restorePatch(snap));
+    ok('再生前：月は月の位置にもどる', state.moonPhase === 90 && Math.abs(state.T - A.makeT(3, 21, 18)) < 1e-9);
+    setState({ mode: 'venus', venusAngle: 316 });
+    snap = takeSnapshot(state);
+    setState({ venusAngle: 20, T: A.makeT(3, 21, 5) });
+    setState(restorePatch(snap));
+    ok('再生前：金星は金星の位置だけもどる（時刻はそのまま）', state.venusAngle === 316 && Math.abs(state.T - A.makeT(3, 21, 5)) < 1e-9);
+    ok('再生前：宇宙の広さは対象外（「地球にもどる」がある）', takeSnapshot({ mode: 'scale' }) === null && canRestore(null, state) === false);
+    setState({ mode: 'diurnal', T: A.makeT(3, 21, 12) });
+  }
 
   return results;
 }

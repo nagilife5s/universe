@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.7.12';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.8.7';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -27,6 +27,7 @@ export const state = {
   T: makeT(12, 22, 12), // 通し時間（日）。その場所の地方時
   place: 'tokyo',
   facing: 'S',
+  humanView: 'sky', // 人目線の見方：sky 空を見上げる（あなたの目で見た空）／ dome 透明半球で見る（半球を外から見る）
   playing: false,
   speed: 60, // 1秒あたりに進む分
   showStars: false,

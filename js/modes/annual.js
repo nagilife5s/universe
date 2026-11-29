@@ -1,10 +1,10 @@
 // 年周運動モード：地球が公転すると、同じ時刻に見える星座が変わる。黄道十二星座
-import { labelKit, registry, setText } from './kit.js?v=0.7.12';
-import { annualNumbers } from './annual-numbers.js?v=0.7.12';
-import { glowTexture } from '../objects/textures.js?v=0.7.12';
-import { ORBIT_R, DOME_R, YOU_COLOR } from '../constants.js?v=0.7.12';
-import { state, setState } from '../state.js?v=0.7.12';
-import * as A from '../astro.js?v=0.7.12';
+import { labelKit, registry, setText } from './kit.js?v=0.8.7';
+import { annualNumbers } from './annual-numbers.js?v=0.8.7';
+import { glowTexture } from '../objects/textures.js?v=0.8.7';
+import { ORBIT_R, DOME_R, YOU_COLOR } from '../constants.js?v=0.8.7';
+import { state, setState } from '../state.js?v=0.8.7';
+import * as A from '../astro.js?v=0.8.7';
 
 const THREE = window.THREE;
 const ZODIAC_R = 96; // 神目線で、黄道十二星座の名前を置く半径
@@ -132,7 +132,8 @@ export function createAnnualMode({ god, human }) {
       z.l.visible = up && labelsOn && !tags.some((t) => t.angleTo(z.s.position) < 0.33);
       if (!up) return;
       z.s.material.opacity = Math.max(0.25, night);
-      z.l.position.copy(human.domePoint(p.az, p.alt, DOME_R + 3));
+      z.s.scale.setScalar(5 * human.markScale());
+      z.l.position.copy(human.labelPoint(p.az, p.alt, 3));
       z.l.element.classList.toggle('dim', night < 0.4); // 昼は見えない
       setText(z.l, A.ZODIAC[i] + (i === sunIdx ? '（太陽の方向）' : ''));
     });
@@ -153,7 +154,7 @@ export function createAnnualMode({ god, human }) {
     eclGeo.setDrawRange(0, n * 2);
     eclGeo.attributes.position.needsUpdate = true;
     eclLabel.visible = labelsOn && !!best && !d.tracked; // 星を追っている問題では、星の札を優先する
-    if (best) eclLabel.position.copy(human.domePoint(best.az + 14, best.alt, DOME_R + 6));
+    if (best) eclLabel.position.copy(human.labelPoint(best.az + 14, best.alt, 6));
   }
 
   // 数値パネル（星を追っているときは、ふつうの星の数値を使う）

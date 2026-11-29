@@ -1,5 +1,5 @@
-import { runTests } from './astro.tests.js?v=0.7.12';
-import { runAppTests } from './app.tests.js?v=0.7.12';
+import { runTests } from './astro.tests.js?v=0.8.7';
+import { runAppTests } from './app.tests.js?v=0.8.7';
 const results = [...runTests(), ...runAppTests()];
 const bad = results.filter((r) => !r.ok);
 for (const r of results) console.log(`${r.ok ? '○' : '×'} ${r.name}${r.ok ? '' : '  ' + r.detail}`);
