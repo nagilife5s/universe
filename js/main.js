@@ -1,15 +1,15 @@
-import { createStage } from './renderer.js?v=0.5.0';
-import { createGodView } from './views/god.js?v=0.5.0';
-import { createHumanView } from './views/human.js?v=0.5.0';
-import { state, setState, subscribe } from './state.js?v=0.5.0';
-import { derive } from './derive.js?v=0.5.0';
-import { setupControls } from './ui/controls.js?v=0.5.0';
-import { setupProblems } from './ui/problem.js?v=0.5.0';
-import { setupUrl, applyHash } from './ui/url.js?v=0.5.0';
-import { monthDayToDay } from './astro.js?v=0.5.0';
-import { createScaleView } from './views/scale.js?v=0.5.0';
-import { setupScaleUI } from './ui/scale-ui.js?v=0.5.0';
-import { closeProblem } from './ui/problem.js?v=0.5.0';
+import { createStage } from './renderer.js?v=0.5.1';
+import { createGodView } from './views/god.js?v=0.5.1';
+import { createHumanView } from './views/human.js?v=0.5.1';
+import { state, setState, subscribe } from './state.js?v=0.5.1';
+import { derive } from './derive.js?v=0.5.1';
+import { setupControls } from './ui/controls.js?v=0.5.1';
+import { setupProblems } from './ui/problem.js?v=0.5.1';
+import { setupUrl, applyHash } from './ui/url.js?v=0.5.1';
+import { monthDayToDay } from './astro.js?v=0.5.1';
+import { createScaleView } from './views/scale.js?v=0.5.1';
+import { setupScaleUI } from './ui/scale-ui.js?v=0.5.1';
+import { closeProblem } from './ui/problem.js?v=0.5.1';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;

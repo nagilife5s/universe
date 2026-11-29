@@ -1,6 +1,6 @@
 // 「宇宙の広さ」モードの操作パネル
-import { state, setState, subscribe } from '../state.js?v=0.5.0';
-import { Z_MIN, Z_MAX, STOPS, captionFor, formatDistance, formatLightTime } from '../data/cosmos.js?v=0.5.0';
+import { state, setState, subscribe } from '../state.js?v=0.5.1';
+import { Z_MIN, Z_MAX, STOPS, captionFor, formatDistance, formatLightTime } from '../data/cosmos.js?v=0.5.1';
 
 const $ = (id) => document.getElementById(id);
 const clampZ = (z) => Math.max(Z_MIN, Math.min(Z_MAX, z));
@@ -17,7 +17,7 @@ export function setupScaleUI({ stage, el }) {
     cancel = null;
   };
   /** 目的の広さまで、なめらかに動かす */
-  function flyTo(target, secondsPerStep = 0.9) {
+  function flyTo(target, secondsPerStep = 0.9, steady = false) {
     stopMoving();
     const from = state.z;
     const to = clampZ(target);
@@ -25,7 +25,8 @@ export function setupScaleUI({ stage, el }) {
     let t = 0;
     cancel = stage.animate((dt) => {
       t = Math.min(1, t + dt / duration);
-      const e = t * t * (3 - 2 * t);
+      // 長い旅は同じ速さで進める（出だしがおそくならないように）。短い移動は、なめらかに動き出して止まる
+      const e = steady ? t : t * t * (3 - 2 * t);
       setState({ z: from + (to - from) * e });
       if (t >= 1) {
         cancel = null;
@@ -69,7 +70,7 @@ export function setupScaleUI({ stage, el }) {
     // はてまで行っていたら、地球からやり直す
     if (state.z > Z_MAX - 0.3) setState({ z: Z_MIN });
     setState({ zPlaying: true });
-    flyTo(Z_MAX, 2.0);
+    flyTo(Z_MAX, 2.0, true);
   });
   $('btn-home').addEventListener('click', () => {
     setState({ zPlaying: false });

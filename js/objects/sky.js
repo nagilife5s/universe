@@ -1,9 +1,9 @@
 // 星と星座。神目線では遠くの宇宙に、人目線では半球の上に描く
-import { makeLabel } from '../renderer.js?v=0.5.0';
-import { glowTexture } from './textures.js?v=0.5.0';
-import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.5.0';
-import { STAR_SPHERE_R } from '../constants.js?v=0.5.0';
-import * as A from '../astro.js?v=0.5.0';
+import { makeLabel } from '../renderer.js?v=0.5.1';
+import { glowTexture } from './textures.js?v=0.5.1';
+import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.5.1';
+import { STAR_SPHERE_R } from '../constants.js?v=0.5.1';
+import * as A from '../astro.js?v=0.5.1';
 
 const THREE = window.THREE;
 const ORION_NAMES = ['betelgeuse', 'rigel']; // オリオン座を追うときだけ名前を出す星

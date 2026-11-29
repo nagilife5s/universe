@@ -1,10 +1,10 @@
 // 人目線（地上から見る）：透明半球を外から見る。地球は止まっていると約束して、太陽が動く
-import { makeLabel } from '../renderer.js?v=0.5.0';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.5.0';
-import { skyMaterial } from '../objects/materials.js?v=0.5.0';
-import * as A from '../astro.js?v=0.5.0';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.5.0';
-import { createDomeStars } from '../objects/sky.js?v=0.5.0';
+import { makeLabel } from '../renderer.js?v=0.5.1';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.5.1';
+import { skyMaterial } from '../objects/materials.js?v=0.5.1';
+import * as A from '../astro.js?v=0.5.1';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.5.1';
+import { createDomeStars } from '../objects/sky.js?v=0.5.1';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;

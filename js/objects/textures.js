@@ -127,6 +127,37 @@ export function sunTexture(W = 384, H = 192) {
   return toTexture(c);
 }
 
+/** うずまき銀河（遠くから見た銀河の印）。arms = 腕の数、tilt = つぶし方（1 で真上から） */
+export function galaxyTexture(arms = 2, tilt = 0.55, size = 256) {
+  const c = canvas(size, size);
+  const g = c.getContext('2d');
+  const h = size / 2;
+  g.translate(h, h);
+  g.rotate(-0.5);
+  g.scale(1, tilt);
+  const halo = g.createRadialGradient(0, 0, 0, 0, 0, h);
+  halo.addColorStop(0, 'rgba(255,240,210,0.95)');
+  halo.addColorStop(0.12, 'rgba(255,225,180,0.6)');
+  halo.addColorStop(0.45, 'rgba(150,175,255,0.16)');
+  halo.addColorStop(1, 'rgba(120,150,255,0)');
+  g.fillStyle = halo;
+  g.beginPath(); g.arc(0, 0, h, 0, Math.PI * 2); g.fill();
+  g.globalCompositeOperation = 'lighter';
+  let seed = 4321 + arms;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < arms; k++) {
+    for (let i = 0; i < 700; i++) {
+      const t = rnd();
+      const r = h * (0.1 + 0.82 * t);
+      const a = (k / arms) * Math.PI * 2 + t * 4.4 + (rnd() - 0.5) * 0.5;
+      const d = 1 + rnd() * 2.2;
+      g.fillStyle = 'rgba(190,210,255,' + (0.1 + 0.25 * (1 - t)) + ')';
+      g.beginPath(); g.arc(r * Math.cos(a), r * Math.sin(a), d, 0, Math.PI * 2); g.fill();
+    }
+  }
+  return toTexture(c);
+}
+
 // ---------- 地球 ----------
 // 大陸のおおまかな形（経度, 緯度）。最後の3つは氷（グリーンランド・アイスランド・南極）
 const LAND = [

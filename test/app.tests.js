@@ -1,11 +1,11 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES } from '../js/state.js?v=0.5.0';
-import { PROBLEMS } from '../js/data/problems.js?v=0.5.0';
-import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.5.0';
-import { derive, getTracked } from '../js/derive.js?v=0.5.0';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.5.0';
-import * as A from '../js/astro.js?v=0.5.0';
-import * as C from '../js/data/cosmos.js?v=0.5.0';
+import { state, setState, HIDE_KEYS, PLACES } from '../js/state.js?v=0.5.1';
+import { PROBLEMS } from '../js/data/problems.js?v=0.5.1';
+import { STARS, CONSTELLATIONS, TRACKS } from '../js/data/stars.js?v=0.5.1';
+import { derive, getTracked } from '../js/derive.js?v=0.5.1';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.5.1';
+import * as A from '../js/astro.js?v=0.5.1';
+import * as C from '../js/data/cosmos.js?v=0.5.1';
 
 export function runAppTests() {
   const results = [];

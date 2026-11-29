@@ -3,12 +3,12 @@
 // しくみ：カメラは動かさず、画面の中心から端までの距離 R（km）を変える。
 //   z = log10(R)。ものは大きさの段（レイヤー）ごとにまとめ、「その段の単位 ÷ R」でちぢめて描く。
 //   小さすぎる段・大きすぎる段は消す。中心は、はじめは地球。太陽系が見える広さになると、太陽へ移る。
-import { makeLabel } from '../renderer.js?v=0.5.0';
-import { glowTexture, coronaTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.5.0';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.5.0';
-import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.5.0';
-import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.5.0';
-import * as A from '../astro.js?v=0.5.0';
+import { makeLabel } from '../renderer.js?v=0.5.1';
+import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture } from '../objects/textures.js?v=0.5.1';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.5.1';
+import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.5.1';
+import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.5.1';
+import * as A from '../astro.js?v=0.5.1';
 
 const THREE = window.THREE;
 const VIEW_R = 85; // 画面の中心から上のはしまでが、3Dの中では約85（カメラの位置と視野で決まる）
@@ -249,12 +249,15 @@ export function createScaleView(stage, el) {
   }
 
   // ---------- 6. となりの銀河（単位：100万光年） ----------
-  addMarker({ at: new THREE.Vector3(0.026, 0, 0), unitKm: MLY, range: [20.2, 20.8, 21.3, 21.8], text: '銀河系', cls: 'tag you', color: 0xcfe0ff, size: 5 });
+  const spiral = galaxyTexture(2, 0.5);
+  const spiral2 = galaxyTexture(3, 0.8);
+  addMarker({ at: new THREE.Vector3(0.026, 0, 0), unitKm: MLY, range: [20.2, 20.8, 21.3, 21.8], text: '銀河系', cls: 'tag you', color: 0xffffff, size: 16, tex: spiral2 });
   for (const g of GALAXIES) {
     const p = A.equatorialToWorld(g.ra * 15, g.dec);
     addMarker({
       at: new THREE.Vector3(p.x, p.y, p.z).multiplyScalar(g.dist / 100), unitKm: MLY,
-      range: [g.from, g.from + 0.5, 21.2, 21.7], text: g.name, cls: 'tag mini star', color: 0xcfd8ff, size: 15 * g.size,
+      range: [g.from, g.from + 0.5, 21.2, 21.7], text: g.name, cls: 'tag mini star', color: 0xffffff,
+      size: (g.spiral ? 26 : 15) * g.size, tex: g.spiral === 2 ? spiral2 : g.spiral ? spiral : dotTex,
     });
   }
 
@@ -330,7 +333,7 @@ export function createScaleView(stage, el) {
       m.obj.visible = on;
       if (m.label) {
         // 中心に集まりすぎたラベルは消す（重なって読めなくなるため）
-        const crowded = m.at.lengthSq() > 0 && tmp.length() - Math.abs(shift) * 0 < 7 && m.sprite;
+        const crowded = m.at.lengthSq() > 0 && Math.hypot(tmp.x - shift, tmp.y, tmp.z) < 12;
         m.label.visible = on && f > 0.35 && !crowded;
         m.label.element.style.opacity = String(Math.min(1, f * 1.4));
       }

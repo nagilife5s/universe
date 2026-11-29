@@ -43,8 +43,8 @@ export const STAR_LABELS = {
 export const GALAXIES = [
   { name: '大マゼラン雲（約16万光年）', ra: 5.39, dec: -69.75, dist: 16, size: 0.6, from: 17.9 },
   { name: '小マゼラン雲（約20万光年）', ra: 0.88, dec: -72.8, dist: 20, size: 0.45, from: 17.9 },
-  { name: 'アンドロメダ銀河（約250万光年）', ra: 0.712, dec: 41.27, dist: 250, size: 1.3, from: 18.9 },
-  { name: 'さんかく座銀河（約270万光年）', ra: 1.564, dec: 30.66, dist: 270, size: 0.7, from: 19.1 },
+  { name: 'アンドロメダ銀河（約250万光年）', ra: 0.712, dec: 41.27, dist: 250, size: 1.3, from: 18.9, spiral: 1 },
+  { name: 'さんかく座銀河（約270万光年）', ra: 1.564, dec: 30.66, dist: 270, size: 0.7, from: 19.1, spiral: 2 },
 ];
 
 // ボタンで行ける場所
