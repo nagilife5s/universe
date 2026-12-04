@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.11.2';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.12.0';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -94,6 +94,7 @@ export const state = {
   big: false,
   show: defaultShow('diurnal'), // いまの表示（モードの標準 ＋ showSet）。読むのはここ
   showSet: {}, // 「表示」メニューで利用者が変えたものだけ（問題を開いても、モードを変えても消えない）
+  under: false, // 人目線で、地面を透かして地平線の下も見る
   panes: 'both', // どの絵を出すか（PANES）
   panesBack: null, // 問題を開く前の panes（問題の間は「両方」にするので、やめたときにもどす）
 };

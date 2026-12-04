@@ -1,22 +1,22 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.11.2';
-import { PROBLEMS } from '../js/data/problems.js?v=0.11.2';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars } from '../js/data/stars.js?v=0.11.2';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.11.2';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.11.2';
-import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.11.2';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.11.2';
-import { derive, getTracked } from '../js/derive.js?v=0.11.2';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.11.2';
-import * as A from '../js/astro.js?v=0.11.2';
-import * as C from '../js/data/cosmos.js?v=0.11.2';
-import { insetPlan } from '../js/ui/inset.js?v=0.11.2';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.11.2';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.11.2';
-import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.11.2';
-import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.11.2';
-import * as L from '../js/views/look.js?v=0.11.2';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.11.2';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.12.0';
+import { PROBLEMS } from '../js/data/problems.js?v=0.12.0';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars } from '../js/data/stars.js?v=0.12.0';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.12.0';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.12.0';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.12.0';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.12.0';
+import { derive, getTracked } from '../js/derive.js?v=0.12.0';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.12.0';
+import * as A from '../js/astro.js?v=0.12.0';
+import * as C from '../js/data/cosmos.js?v=0.12.0';
+import { insetPlan } from '../js/ui/inset.js?v=0.12.0';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.12.0';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.12.0';
+import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.12.0';
+import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.12.0';
+import * as L from '../js/views/look.js?v=0.12.0';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.12.0';
 
 export function runAppTests() {
   const results = [];
@@ -411,6 +411,28 @@ export function runAppTests() {
     setState({ panes: 'both', mode: 'diurnal' });
     ok('主役のスライダー：日周は時刻、年周・季節は日付、月・金星はその位置（1本だけ）', MAIN_SLIDER.diurnal === 'time' && MAIN_SLIDER.annual === 'date' && MAIN_SLIDER.season === 'date' && MAIN_SLIDER.moon === 'moon' && MAIN_SLIDER.venus === 'venus'
       && MODES.filter((m) => m !== 'scale').every((m) => typeof MAIN_SLIDER[m] === 'string'));
+  }
+
+  // --- 地面を透かす ---
+  {
+    setState({ mode: 'diurnal', problem: null, panes: 'both', humanView: 'sky', under: false, showSet: {} });
+    ok('地面を透かす：はじめはオフ。URL には書かない', state.under === false && !buildHash().includes('under='), buildHash());
+    setState({ under: true });
+    const h = buildHash();
+    ok('地面を透かす：オンは URL に under=1。読むともどる', h.includes('under=1') && parseHash(h, 0).under === true && parseHash('#mode=diurnal&under=0', 0).under === false && !('under' in parseHash('#mode=diurnal', 0)), h);
+    openProblem('04-1');
+    ok('地面を透かす：問題の URL には書かない（答えも入らない）', buildHash() === '#q=04-1', buildHash());
+    closeProblem();
+    setState({ under: false });
+    ok('地面を透かす：ふだんは地平線より下を向けない。オンの間だけ、足の下まで見下ろせる', L.clampPitch(-60) === L.PITCH_MIN && L.clampPitch(-60, true) === -60 && L.clampPitch(-120, true) === L.PITCH_MIN_UNDER && L.clampPitch(120, true) === L.PITCH_MAX);
+    // 春分の東京：地平線の下の道は、西（270°）でしずんで東（90°）へもどる。真夜中は足の下（北の下）でいちばん低い
+    const low = A.skyPathBelow(35, 0);
+    const deepest = low.reduce((m, q) => (q.alt < m.alt ? q : m), low[0]);
+    ok('地面を透かす：太陽の道の下半分は、西から東へ。ぜんぶ地平線より下', low.length > 50 && low.every((q) => q.alt <= 1e-6) && Math.abs(low[0].az - 270) < 1 && Math.abs(low[low.length - 1].az - 90) < 1);
+    ok('地面を透かす：いちばん低いのは真夜中（時角180°）。高さは −(90°−35°)＝−55°', Math.abs(deepest.H - 180) < 2.1 && Math.abs(deepest.alt + 55) < 0.2, JSON.stringify(deepest));
+    const up = A.skyPath(35, 0);
+    ok('地面を透かす：上の道と下の道をつなぐと、ひとまわり（地平線でつながる）', Math.abs(up[up.length - 1].az - low[0].az) < 1 && Math.abs(up[0].az - low[low.length - 1].az) < 1);
+    ok('地面を透かす：しずまない星には下の道がない。のぼらない星は、ひとまわりぜんぶ下', A.skyPathBelow(35, 80).length === 0 && A.skyPathBelow(35, -80).length > 150 && A.skyPathBelow(35, -80).every((q) => q.alt <= 0));
   }
 
   // --- 透明半球を回す ---

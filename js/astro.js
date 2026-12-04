@@ -219,6 +219,29 @@ export function skyPath(lat, dec, stepDeg = 2) {
   return pts;
 }
 
+/**
+ * 天体の通り道の、地平線より下の部分（「地面を透かす」で使う）。西にしずんでから、足の下を通って東へもどる
+ * @returns {Array<{alt:number, az:number, H:number}>} 西から東の順。一日中しずまないときは空
+ */
+export function skyPathBelow(lat, dec, stepDeg = 2) {
+  const pts = [];
+  const rs = sunriseSunset(lat, dec);
+  if (rs.state === 'midnightSun') return pts;
+  const at = (H) => {
+    const p = altAz(0, dec, H, lat);
+    return { alt: Math.min(0, p.alt), az: p.az, H };
+  };
+  if (rs.state === 'polarNight') {
+    for (let H = -180; H <= 180; H += stepDeg) pts.push(at(H));
+    return pts;
+  }
+  const H0 = (rs.dayHours * 15) / 2;
+  pts.push(at(H0));
+  for (let H = Math.floor(H0 / stepDeg) * stepDeg + stepDeg; H < 360 - H0; H += stepDeg) pts.push(at(H));
+  pts.push(at(360 - H0));
+  return pts;
+}
+
 /** 太陽の通り道 */
 export function sunPath(lat, dec, stepDeg = 2) {
   return skyPath(lat, dec, stepDeg);

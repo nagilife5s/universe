@@ -1,11 +1,11 @@
 // URL と状態の同期。問題は #q=06-2 だけ（答えは入れない）。
 // 自由操作は #mode=diurnal&date=12-22&t=14:00&place=tokyo&face=S&track=orion
-import { state, setState, subscribe, PLACES, MODES, SHOW_KEYS } from '../state.js?v=0.11.2';
-import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.11.2';
-import { TRACKS } from '../data/stars.js?v=0.11.2';
-import { findProblem } from '../data/problems.js?v=0.11.2';
-import { openProblem } from './problem.js?v=0.11.2';
-import * as A from '../astro.js?v=0.11.2';
+import { state, setState, subscribe, PLACES, MODES, SHOW_KEYS } from '../state.js?v=0.12.0';
+import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.12.0';
+import { TRACKS } from '../data/stars.js?v=0.12.0';
+import { findProblem } from '../data/problems.js?v=0.12.0';
+import { openProblem } from './problem.js?v=0.12.0';
+import * as A from '../astro.js?v=0.12.0';
 
 /** 「表示」メニューで変えたとき、いま消えているもの（URL の hide=…）。標準のままなら書かない */
 function hidePart() {
@@ -34,6 +34,7 @@ export function buildHash() {
     'face=' + state.facing,
   ];
   if (state.panes !== 'both') parts.push('view=' + state.panes); // 片方だけ出しているとき（view=god / view=human）
+  if (state.under) parts.push('under=1'); // 地面を透かす
   if (state.humanView === 'dome') parts.push('sky=dome'); // 標準（空を見上げる）のときは書かない
   if (state.showStars && TRACKS[state.track] && state.track !== 'none') parts.push('track=' + state.track);
   return '#' + parts.join('&') + extra + hidePart();
@@ -79,6 +80,8 @@ export function parseHash(hash, nowT) {
   if (view === 'god' || view === 'human' || view === 'both') patch.panes = view;
   if (view === 'dome' || params.get('sky') === 'dome') patch.humanView = 'dome';
   else if (view === 'sky' || params.get('sky') === 'up') patch.humanView = 'sky';
+  if (params.get('under') === '1') patch.under = true;
+  else if (params.get('under') === '0') patch.under = false;
   const track = params.get('track');
   if (track && TRACKS[track] && track !== 'none') {
     patch.track = track;

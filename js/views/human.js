@@ -1,14 +1,14 @@
 // 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つ：
 //   sky  … 空を見上げる（標準）。半球の中心にいる「あなた」の目の位置から空を見る
 //   dome … 透明半球で見る。教科書の透明半球の図のように、半球を外から見る
-import { makeLabel, setText } from '../renderer.js?v=0.11.2';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.11.2';
-import { skyMaterial } from '../objects/materials.js?v=0.11.2';
-import * as A from '../astro.js?v=0.11.2';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.11.2';
-import { createDomeStars } from '../objects/sky.js?v=0.11.2';
-import { state as appState, setState } from '../state.js?v=0.11.2';
-import * as L from './look.js?v=0.11.2';
+import { makeLabel, setText } from '../renderer.js?v=0.12.0';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.12.0';
+import { skyMaterial } from '../objects/materials.js?v=0.12.0';
+import * as A from '../astro.js?v=0.12.0';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.12.0';
+import { createDomeStars } from '../objects/sky.js?v=0.12.0';
+import { state as appState, setState } from '../state.js?v=0.12.0';
+import * as L from './look.js?v=0.12.0';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -35,10 +35,19 @@ export function createHumanView(stage, el) {
   // --- 地面と半球 ---
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(DOME_R, 64),
-    new THREE.MeshBasicMaterial({ map: groundTexture(), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ map: groundTexture(), side: THREE.DoubleSide, transparent: true })
   );
   ground.rotation.x = -Math.PI / 2;
+  ground.renderOrder = -3; // 透かしているとき、下の星や太陽より先に描く
   scene.add(ground);
+  // 「地面を透かす」の間、外から見るとき：半球の下の半分（地面にかくれている側の空）を、うすく描く
+  const domeLow = new THREE.Mesh(
+    new THREE.SphereGeometry(DOME_R, 64, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x5a6fc8, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })
+  );
+  domeLow.renderOrder = -4;
+  domeLow.visible = false;
+  scene.add(domeLow);
 
   const skyMat = skyMaterial();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), skyMat);
@@ -56,6 +65,7 @@ export function createHumanView(stage, el) {
     new THREE.CylinderGeometry(DOME_R * 0.985, DOME_R * 0.985, 3.4, 96, 1, true),
     new THREE.MeshBasicMaterial({ map: horizonTexture(), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide })
   );
+  scenery.renderOrder = -3;
   scenery.position.y = 1.7;
   scene.add(scenery);
 
@@ -99,7 +109,7 @@ export function createHumanView(stage, el) {
   scene.add(you);
 
   // --- 太陽 ---
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(2.6, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffdc80 }));
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(2.6, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffdc80, transparent: true }));
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6,
   }));
@@ -111,8 +121,11 @@ export function createHumanView(stage, el) {
 
   // --- 太陽の通り道 ---
   const pathMat = new THREE.MeshBasicMaterial({ color: 0xffb020 });
+  const pathLowMat = new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.4, depthWrite: false });
   let pathMesh = null;
+  let pathLow = null; // 地平線の下の部分（「地面を透かす」の間だけ。うすい）
   let pathKey = '';
+  let under = false; // 地面を透かしているか
   const marks = {
     rise: makeLabel('日の出', 'tag mini sun'),
     noon: makeLabel('南中', 'tag mini sun'),
@@ -133,18 +146,27 @@ export function createHumanView(stage, el) {
   }
 
   function rebuildPath(lat, dec) {
-    const key = lat.toFixed(2) + '|' + dec.toFixed(3) + '|' + inside;
+    const key = lat.toFixed(2) + '|' + dec.toFixed(3) + '|' + inside + '|' + under;
     if (key === pathKey) return;
     pathKey = key;
-    if (pathMesh) {
-      scene.remove(pathMesh);
-      pathMesh.geometry.dispose();
-      pathMesh = null;
+    for (const m of [pathMesh, pathLow]) {
+      if (!m) continue;
+      scene.remove(m);
+      m.geometry.dispose();
+    }
+    pathMesh = pathLow = null;
+    const rs = A.sunriseSunset(lat, dec);
+    // 地平線の下の部分：西にしずんだ太陽が、足の下を通って東へもどる道
+    const low = under ? A.skyPathBelow(lat, dec, 3).map((p) => domePoint(p.az, p.alt)) : [];
+    if (low.length >= 2) {
+      const all = rs.state === 'polarNight';
+      if (all) low.pop();
+      pathLow = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(low, all), Math.max(32, low.length * 2), inside ? 0.13 : 0.34, 6, all), pathLowMat);
+      scene.add(pathLow);
     }
     const pts = A.sunPath(lat, dec, 3).map((p) => domePoint(p.az, p.alt));
     for (const k in marks) marksOn[k] = false;
     if (pts.length < 2) return;
-    const rs = A.sunriseSunset(lat, dec);
     const closed = rs.state === 'midnightSun';
     if (closed) pts.pop();
     const curve = new THREE.CatmullRomCurve3(pts, closed);
@@ -197,9 +219,10 @@ export function createHumanView(stage, el) {
       camera.rotation.order = 'YXZ';
       camera.rotation.set(pitch * RAD, yaw * RAD, 0);
     } else {
-      const c = L.domeCamera(yaw, tilt, 138.6 / fit / zoom);
+      // 透かしているときは、下の半分も入るように、少し引いて、まん中を下げる
+      const c = L.domeCamera(yaw, tilt, (138.6 / fit / zoom) * (under ? 1.6 : 1));
       camera.position.set(c.x, c.y, c.z);
-      camera.lookAt(0, 5, 0);
+      camera.lookAt(0, under ? -6 : 5, 0);
     }
     stage.requestRender();
   }
@@ -321,7 +344,7 @@ export function createHumanView(stage, el) {
     if (inside) {
       const perPx = camera.fov / Math.max(1, view.rect.h); // 1px あたりの角度
       yaw = A.norm180(yaw + (e.clientX - drag.x) * perPx); // 右へ引くと、空が右へ動く（左を見る）
-      pitch = L.clampPitch(pitch + (e.clientY - drag.y) * perPx); // 下へ引くと、見上げる
+      pitch = L.clampPitch(pitch + (e.clientY - drag.y) * perPx, under); // 下へ引くと、見上げる
     } else {
       // 半球をつかんで回す：右へ引くと半球が右へ回り、下へ引くと上から見下ろす
       yaw = A.norm180(yaw - (e.clientX - drag.x) * 0.4);
@@ -361,7 +384,7 @@ export function createHumanView(stage, el) {
     hintEl.addEventListener('click', () => {
       if (!target) return;
       // 見えている所のまん中に来るように向く
-      turnTo(L.yawFor(target.az), L.clampPitch(target.alt + seenOffset));
+      turnTo(L.yawFor(target.az), L.clampPitch(target.alt + seenOffset, under));
     });
   }
   let autoLook = false;
@@ -410,12 +433,26 @@ export function createHumanView(stage, el) {
   let lastPole = null;
   let lastInside = null;
   let lastScene = '';
+  let lastUnder = null;
+  /** 「地面を透かす」を入れた・切ったとき */
+  function applyUnder() {
+    ground.material.opacity = under ? 0.3 : 1;
+    ground.material.depthWrite = !under;
+    scenery.material.opacity = under ? 0.3 : 1;
+    scenery.material.alphaTest = under ? 0.04 : 0.2;
+    scenery.material.depthWrite = !under;
+    scenery.material.needsUpdate = true;
+    if (!under) pitch = L.clampPitch(pitch); // 見下ろしたままにしない
+    applyViewMode();
+  }
 
   /** 見方（中から／外から）が変わったとき */
   function applyViewMode() {
     view.baseFov = inside ? L.SKY_FOV : 38;
     view.minAspect = inside ? 1.0 : 1.25;
-    you.visible = rim.visible = meridian.visible = domeFront.visible = !inside;
+    you.visible = meridian.visible = domeFront.visible = !inside;
+    rim.visible = !inside || under; // 透かしているときは、中から見ても地平線の線を出す
+    domeLow.visible = under && !inside;
     meridianThin.visible = inside;
     meridianMat.opacity = inside ? 0.35 : 0.55;
     skyMat.uniforms.alpha.value = inside ? 1.45 : 0.85; // 中から見るときは、空をすきとおらせない
@@ -436,9 +473,19 @@ export function createHumanView(stage, el) {
     const dec = d.dec;
     const p = d.sun;
     inside = state.humanView !== 'dome';
-    if (inside !== lastInside) {
+    under = !!state.under && !state.hidden.human; // 問題で人目線をかくしている間は、効かない
+    if (inside !== lastInside || under !== lastUnder) {
+      const first = lastUnder === null || inside !== lastInside;
       lastInside = inside;
-      applyViewMode();
+      if (under !== lastUnder && !first) {
+        lastUnder = under;
+        const keep = { yaw, pitch };
+        applyUnder();
+        if (inside) { yaw = keep.yaw; pitch = L.clampPitch(keep.pitch, under); } // 見ている向きは変えない
+      } else {
+        lastUnder = under;
+        applyUnder();
+      }
     }
     // 北極（南極）では、どちらを向いても南（北）
     const pole = d.atPole ? (lat > 0 ? '南' : '北') : null;
@@ -467,11 +514,16 @@ export function createHumanView(stage, el) {
     rebuildPath(lat, dec);
 
     const up = p.alt > -0.3;
-    sun.visible = up;
-    if (up) {
-      sun.position.copy(domePoint(p.az, Math.max(0, p.alt)));
-      sunLabel.position.copy(inside ? labelPoint(p.az, Math.max(0, p.alt), 5) : sun.position).setY(inside ? labelPoint(p.az, Math.max(0, p.alt), 5).y : sun.position.y + 5.5);
+    const below = !up && under; // 地面を透かしているとき：地平線の下の太陽も、うすく出す
+    sun.visible = up || below;
+    if (up || below) {
+      const sAlt = below ? p.alt : Math.max(0, p.alt);
+      sun.position.copy(domePoint(p.az, sAlt));
+      sunLabel.position.copy(inside ? labelPoint(p.az, sAlt, 5) : sun.position).setY(inside ? labelPoint(p.az, sAlt, 5).y : sun.position.y + 5.5);
     }
+    sun.material.opacity = below ? 0.6 : 1;
+    glow.material.opacity = below ? 0.22 : 0.6;
+    setText(sunLabel, below ? '太陽（地面の下）' : '太陽');
 
     // 空・地面・太陽の色（昼は明るく、朝夕は赤く、夜は暗く）
     const k = d.dayK;
@@ -481,8 +533,9 @@ export function createHumanView(stage, el) {
     ground.material.color.setRGB(0.42 + 0.58 * k, 0.42 + 0.58 * k - 0.1 * low * k, 0.5 + 0.5 * k - 0.22 * low * k);
     baseGround.copy(ground.material.color);
     setDim(0);
-    sun.material.color.setRGB(1, 0.86 - 0.3 * low, 0.5 - 0.35 * low);
-    glow.material.color.setRGB(1, 1 - 0.3 * low, 1 - 0.55 * low);
+    const red = below ? 0 : low; // 地面の下の太陽は、赤くしない
+    sun.material.color.setRGB(1, 0.86 - 0.3 * red, 0.5 - 0.35 * red);
+    glow.material.color.setRGB(1, 1 - 0.3 * red, 1 - 0.55 * red);
     view.background = bgTmp.copy(bgNight).lerp(bgDay, k).getHex();
     stars.update(state, d, api);
     // 星の通り道を出しているときは、太陽の印を消して見やすくする
@@ -497,6 +550,7 @@ export function createHumanView(stage, el) {
 
     // 高度の線
     if (pathMesh) pathMesh.visible = sunMode && state.show.sunPath; // 太陽の1日の通り道は、日周運動と季節のモードだけ
+    if (pathLow) pathLow.visible = sunMode && state.show.sunPath;
     const showAngle = up && p.alt > 1 && !state.hidden.numbers && !d.tracked && sunMode && state.show.altitude;
     altLine.visible = altLabel.visible = showAngle;
     if (showAngle) {
@@ -524,13 +578,13 @@ export function createHumanView(stage, el) {
       pos.needsUpdate = true;
       setText(altLabel, '高度 ' + p.alt.toFixed(1) + '°');
     }
-    sunLabel.visible = !state.hidden.labels && up && state.show.names;
+    sunLabel.visible = !state.hidden.labels && (up || below) && state.show.names;
     setText(youLabel, 'あなた（' + place.name + '）');
 
     // 画面の外にあるとき「○○は上 ↑」を出す相手。月・金星のモードは、あとから setTarget で入れかえる
     target = null;
     if (d.tracked && d.body.alt > 0) target = { name: state.track === 'marker' && state.marker ? state.marker.name : d.tracked.name, az: d.body.az, alt: d.body.alt };
-    else if (sunMode && !d.tracked && p.alt > 0) target = { name: '太陽', az: p.az, alt: p.alt };
+    else if (sunMode && !d.tracked && (p.alt > 0 || below)) target = { name: '太陽', az: p.az, alt: p.alt };
   }
 
   /** 日食で空と地面を暗くする（0 = ふつう、1 = いちばん暗い）。update のたびに 0 にもどるので、月のモードが毎回入れる */

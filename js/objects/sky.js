@@ -2,13 +2,13 @@
 //
 // 星はぜんぶ「赤道座標のままの球」に置き、その球ごと回す（星を1つずつ計算しないので軽い）。
 // 星は1つの Points、星座の線は1つの Mesh にまとめてある
-import { makeLabel, setText } from '../renderer.js?v=0.11.2';
-import { glowTexture } from './textures.js?v=0.11.2';
-import { STARS, CONSTELLATIONS, eqVec, starsOf, constellationCenter, faintStars } from '../data/stars.js?v=0.11.2';
-import { STAR_SPHERE_R } from '../constants.js?v=0.11.2';
-import { declutter } from './declutter.js?v=0.11.2';
-import { ART, artOutlines, artRadius, planeToVec, starPlane } from '../data/art.js?v=0.11.2';
-import * as A from '../astro.js?v=0.11.2';
+import { makeLabel, setText } from '../renderer.js?v=0.12.0';
+import { glowTexture } from './textures.js?v=0.12.0';
+import { STARS, CONSTELLATIONS, eqVec, starsOf, constellationCenter, faintStars } from '../data/stars.js?v=0.12.0';
+import { STAR_SPHERE_R } from '../constants.js?v=0.12.0';
+import { declutter } from './declutter.js?v=0.12.0';
+import { ART, artOutlines, artRadius, planeToVec, starPlane } from '../data/art.js?v=0.12.0';
+import * as A from '../astro.js?v=0.12.0';
 
 const THREE = window.THREE;
 const ORION_NAMES = ['betelgeuse', 'rigel']; // オリオン座を追うときは、昼でも名前を出す星
@@ -31,13 +31,14 @@ function starSprite(color, scale) {
 // ---------- 星（Points 1つ） ----------
 const STAR_VERT = `
 attribute vec3 aColor; attribute float aSize; attribute float aKind; attribute float aVis;
-uniform float uScale; uniform float uOp; uniform float uNight; uniform float uClip;
+uniform float uScale; uniform float uOp; uniform float uNight; uniform float uClip; uniform float uBelow;
 varying vec3 vColor; varying float vA; varying float vSoft;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   // aKind：0 = 名前のある明るい星、1 = 名もない暗い星、2 = 天の川のぼんやりした光
   float a = aKind < 0.5 ? uOp * aVis : uNight * uNight * aVis * (aKind > 1.5 ? 0.05 : 1.0);
-  if (uClip > 0.5 && w.y < 0.0) a = 0.0; // 地平線の下
+  // 地平線の下：ふだんは消す。「地面を透かす」の間（uBelow > 0）は、昼でも夜でも、うすく出す（そこは空の明るさがとどかない）
+  if (uClip > 0.5 && w.y < 0.0) a = (aKind < 0.5 ? aVis : aVis * (aKind > 1.5 ? 0.05 : 1.0)) * uBelow;
   vColor = aColor; vA = a; vSoft = aKind > 1.5 ? 1.0 : 0.0;
   gl_Position = a > 0.003 ? projectionMatrix * viewMatrix * w : vec4(2.0, 2.0, 2.0, 1.0);
   gl_PointSize = aSize * uScale;
@@ -84,7 +85,7 @@ function makeCloud(R, faint, clip) {
   geo.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
   geo.setAttribute('aVis', new THREE.BufferAttribute(vis, 1));
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uScale: { value: 1 }, uOp: { value: 1 }, uNight: { value: 1 }, uClip: { value: clip ? 1 : 0 } },
+    uniforms: { uScale: { value: 1 }, uOp: { value: 1 }, uNight: { value: 1 }, uClip: { value: clip ? 1 : 0 }, uBelow: { value: 0 } },
     vertexShader: STAR_VERT, fragmentShader: STAR_FRAG,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
@@ -113,12 +114,13 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const LINE_FRAG = `
-uniform vec3 uColor; uniform float uOp; uniform float uClip;
+uniform vec3 uColor; uniform float uOp; uniform float uClip; uniform float uBelow; uniform float uLow;
 varying float vY; varying float vA;
 void main() {
-  if (uClip > 0.5 && vY < 0.0) discard;
-  if (vA * uOp < 0.004) discard;
-  gl_FragColor = vec4(uColor, vA * uOp);
+  float op = uOp;
+  if (uClip > 0.5 && vY < 0.0) op = max(uOp, uLow) * uBelow; // 地平線の下（uBelow = 0 なら消える）
+  if (vA * op < 0.004) discard;
+  gl_FragColor = vec4(uColor, vA * op);
 }`;
 
 function makeLines(R, clip) {
@@ -146,7 +148,7 @@ function makeLines(R, clip) {
   geo.setAttribute('aVis', new THREE.BufferAttribute(vis, 1));
   geo.setIndex(idx);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uWidth: { value: 0.08 }, uOp: { value: 1 }, uClip: { value: clip ? 1 : 0 }, uColor: { value: new THREE.Color(0xa9c2ff) } },
+    uniforms: { uWidth: { value: 0.08 }, uOp: { value: 1 }, uClip: { value: clip ? 1 : 0 }, uBelow: { value: 0 }, uLow: { value: 0.6 }, uColor: { value: new THREE.Color(0xa9c2ff) } },
     vertexShader: LINE_VERT, fragmentShader: LINE_FRAG,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
@@ -208,7 +210,7 @@ function makeArt(R, clip) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('aVis', new THREE.BufferAttribute(new Float32Array(pos.length / 3).fill(1), 1));
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uOp: { value: op }, uClip: { value: clip ? 1 : 0 }, uColor: { value: new THREE.Color(color) } },
+      uniforms: { uOp: { value: op }, uClip: { value: clip ? 1 : 0 }, uBelow: { value: 0 }, uLow: { value: 0 }, uColor: { value: new THREE.Color(color) } },
       vertexShader: ART_VERT, fragmentShader: LINE_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     });
     return { geo, mat };
@@ -226,6 +228,7 @@ function makeArt(R, clip) {
   }
   return {
     group,
+    setBelow(k) { fill.mat.uniforms.uBelow.value = line.mat.uniforms.uBelow.value = k; },
     /** k = こさ（0〜1。夜だけ出す） */
     setOpacity(k) {
       fill.mat.uniforms.uOp.value = 0.13 * k;
@@ -375,27 +378,35 @@ export function createDomeStars(scene, domePoint, R) {
 
   // 星の通り道
   const pathMat = new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.9 });
+  const pathLowMat = new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.38, depthWrite: false });
   let pathMesh = null;
+  let pathLow = null; // 地平線の下の部分（「地面を透かす」の間だけ。うすい）
   let pathKey = '';
-  function rebuildPath(lat, tracked, thin) {
-    const key = tracked ? lat.toFixed(2) + '|' + tracked.dec.toFixed(2) + '|' + thin : '';
-    if (key === pathKey) return;
-    pathKey = key;
-    if (pathMesh) {
-      scene.remove(pathMesh);
-      pathMesh.geometry.dispose();
-      pathMesh = null;
-    }
-    if (!tracked || Math.abs(tracked.dec) > 88.5) return; // 北極星はほとんど動かないので線にしない
-    const raw = A.skyPath(lat, tracked.dec, 3);
-    if (raw.length < 2) return;
-    const closed = A.sunriseSunset(lat, tracked.dec).state === 'midnightSun';
+  function tube(raw, closed, radius, mat) {
     const pts = raw.map((p) => domePoint(p.az, p.alt));
     if (closed) pts.pop();
     const curve = new THREE.CatmullRomCurve3(pts, closed);
-    pathMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(48, pts.length * 2), thin ? 0.12 : 0.3, 6, closed), pathMat);
-    pathMesh.renderOrder = 1;
-    scene.add(pathMesh);
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(48, pts.length * 2), radius, 6, closed), mat);
+    mesh.renderOrder = 1;
+    scene.add(mesh);
+    return mesh;
+  }
+  function rebuildPath(lat, tracked, thin, under) {
+    const key = tracked ? lat.toFixed(2) + '|' + tracked.dec.toFixed(2) + '|' + thin + '|' + under : '';
+    if (key === pathKey) return;
+    pathKey = key;
+    for (const m of [pathMesh, pathLow]) {
+      if (!m) continue;
+      scene.remove(m);
+      m.geometry.dispose();
+    }
+    pathMesh = pathLow = null;
+    if (!tracked || Math.abs(tracked.dec) > 88.5) return; // 北極星はほとんど動かないので線にしない
+    const state = A.sunriseSunset(lat, tracked.dec).state;
+    const raw = A.skyPath(lat, tracked.dec, 3);
+    if (raw.length >= 2) pathMesh = tube(raw, state === 'midnightSun', thin ? 0.12 : 0.3, pathMat);
+    const low = under ? A.skyPathBelow(lat, tracked.dec, 3) : [];
+    if (low.length >= 2) pathLow = tube(low, state === 'polarNight', thin ? 0.1 : 0.24, pathLowMat);
   }
 
   let lastScale = 0;
@@ -417,6 +428,10 @@ export function createDomeStars(scene, domePoint, R) {
     const lat = d.lat;
     const nightK = 1 - d.dayK;
     const night = nightK > 0.4;
+    const under = !!state.under; // 地面を透かす：地平線の下の星も、うすく出す
+    cloud.mat.uniforms.uBelow.value = under ? 0.62 : 0;
+    fig.mat.uniforms.uBelow.value = under ? 0.7 : 0;
+    art.setBelow(under ? 0.7 : 0);
 
     // 球を、いまの空の向きに回す
     const at = (ra, dec) => {
@@ -462,12 +477,13 @@ export function createDomeStars(scene, domePoint, R) {
       const mine = !!c.track && c.track === state.track; // いま通り道を出している星座
       const p = A.altAz(o.center.ra, o.center.dec, d.lst, lat);
       // 昼は名前を出さない（追っている星座と、年周運動の黄道十二星座は出す）
-      const on = labelsOn && state.show.conNames && p.alt > 3 && (show || zodiac) && (night || mine || zodiac);
+      const low = under && p.alt <= 3; // 地平線の下（透かしているときだけ、昼でも出す）
+      const on = labelsOn && state.show.conNames && (p.alt > 3 || low) && (show || zodiac) && (night || mine || zodiac || low);
       o.label.visible = on;
       if (!on) continue;
       o.label.position.copy(hv.labelPoint(p.az, Math.min(84, p.alt + Math.min(o.center.radius, 11) * 0.8), inside ? 2 : 4));
       setText(o.label, c.name + (zodiac && c.zodiac === sunIdx ? '（太陽の方向）' : ''));
-      o.label.element.classList.toggle('dim', (d.tracked !== null && !mine) || (zodiac && !night));
+      o.label.element.classList.toggle('dim', (d.tracked !== null && !mine) || (zodiac && !night && !low) || low);
       const prio = mine ? 90 : zodiac ? (c.zodiac === sunIdx || c.zodiac === nightIdx ? 86 : 80) : 76 - c.rank * 12;
       items.push({ label: o.label, prio, chars: o.label.element.textContent.length });
     }
@@ -485,11 +501,13 @@ export function createDomeStars(scene, domePoint, R) {
     }
 
     // 通り道（問題で「確かめる」を押すまでは、かくす）
-    rebuildPath(lat, d.tracked && !state.hidden.track ? d.tracked : null, inside);
+    rebuildPath(lat, d.tracked && !state.hidden.track ? d.tracked : null, inside, under);
     // 注目する星
     const m = state.track === 'marker' && state.marker && show ? d.body : null;
-    marker.visible = markerLabel.visible = !!m && m.alt > 0;
-    if (m && m.alt > 0) {
+    const mOn = !!m && (m.alt > 0 || under);
+    marker.visible = markerLabel.visible = mOn;
+    marker.material.opacity = mOn && m.alt <= 0 ? 0.5 : 1;
+    if (mOn) {
       marker.position.copy(domePoint(m.az, m.alt, R * 0.995));
       markerLabel.position.copy(hv.labelPoint(m.az, m.alt, 4));
       setText(markerLabel, state.marker.name);

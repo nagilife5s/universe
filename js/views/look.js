@@ -4,12 +4,13 @@
 //   yaw   … 南を向いたときが 0°。左（東）へ回ると＋。カメラの回転と同じ
 //   pitch … 見上げる角度。0° = 地平線、90° = 天頂（真上）
 // 方位は 北=0°、東=90°、南=180°、西=270°
-import { norm180, norm360 } from '../astro.js?v=0.11.2';
+import { norm180, norm360 } from '../astro.js?v=0.12.0';
 
 export const FACING_ANGLE = { S: 0, E: 90, N: 180, W: -90 }; // 向くボタンの yaw
 export const PITCH_HOME = 30; // 「正面」の見上げる角度（地平線が画面の下のほうに来る）
 export const PITCH_MIN = 8; // これより下は向けない（地面ばかりにならないように）
 export const PITCH_MAX = 90; // 天頂まで見上げられる
+export const PITCH_MIN_UNDER = -85; // 「地面を透かす」の間は、足の下まで見下ろせる
 export const SKY_FOV = 80; // 上下の視野（度）
 
 // 透明半球（外から見る）を回すとき
@@ -51,8 +52,9 @@ export function nearestFacing(yaw) {
   }
   return best;
 }
-export function clampPitch(p) {
-  return Math.max(PITCH_MIN, Math.min(PITCH_MAX, p));
+/** @param under 「地面を透かす」の間は true（足の下まで見下ろせる） */
+export function clampPitch(p, under = false) {
+  return Math.max(under ? PITCH_MIN_UNDER : PITCH_MIN, Math.min(PITCH_MAX, p));
 }
 
 /**

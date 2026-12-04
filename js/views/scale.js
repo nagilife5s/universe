@@ -3,12 +3,12 @@
 // しくみ：カメラは動かさず、画面の中心から端までの距離 R（km）を変える。
 //   z = log10(R)。ものは大きさの段（レイヤー）ごとにまとめ、「その段の単位 ÷ R」でちぢめて描く。
 //   小さすぎる段・大きすぎる段は消す。中心は、はじめは地球。太陽系が見える広さになると、太陽へ移る。
-import { makeLabel } from '../renderer.js?v=0.11.2';
-import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture } from '../objects/textures.js?v=0.11.2';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.11.2';
-import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.11.2';
-import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.11.2';
-import * as A from '../astro.js?v=0.11.2';
+import { makeLabel } from '../renderer.js?v=0.12.0';
+import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture } from '../objects/textures.js?v=0.12.0';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.12.0';
+import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.12.0';
+import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.12.0';
+import * as A from '../astro.js?v=0.12.0';
 
 const THREE = window.THREE;
 const VIEW_R = 85; // 画面の中心から上のはしまでが、3Dの中では約85（カメラの位置と視野で決まる）

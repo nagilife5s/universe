@@ -81,7 +81,7 @@ body.hide-clock #clock-hidden { display: inline; }
 .chip:active { transform: scale(0.96); }
 /* 選択中：色に加えて白い枠（色の見分けに頼らない） */
 .chip.on { background: linear-gradient(180deg, #6f7dff, #4f58e6); border-color: #fff; box-shadow: 0 0 0 1px #fff inset; }
-#god-tools .chip.on { background: linear-gradient(180deg, #a595ff, #7a63ec); }
+#drawer #god-tools .chip.on { background: linear-gradient(180deg, #a595ff, #7a63ec); }
 #human-tools .chip.on, #star-tools .chip.on { background: linear-gradient(180deg, #49d9b1, #1fa884); color: #04241a; }
 .chip.play { min-width: calc(104px * var(--s)); background: linear-gradient(180deg, #ffb84a, #ff8a3c); border-color: #ffd08a; color: #2a1500; }
 .chip.play.on { background: linear-gradient(180deg, #ff7a7a, #e64f5f); border-color: #fff; color: #fff; }
@@ -182,7 +182,7 @@ body.cover-human #look-hint { display: none; }
 .group { display: flex; align-items: center; gap: 6px; position: relative; }
 .group.grow { flex: 1; min-width: 0; }
 #main-slot { flex: 1; min-width: 0; display: flex; align-items: center; }
-#btn-numbers, #btn-drawer { flex: none; }
+#btn-drawer { flex: none; min-width: calc(128px * var(--s)); }
 
 /* 数値：ふだんはたたむ。「数値」を押したとき・問題で確かめたあとに、1行で出る */
 #numbers-row { display: none; justify-content: flex-end; }
@@ -288,27 +288,67 @@ body.hide-clock #date-wrap { visibility: hidden; }
 }
 body.touched #first-hint, body.in-problem #first-hint, body.drawer-open #first-hint { display: none; }
 
-/* ---------- 「くわしい操作」の引き出し（開いたときだけ出る） ---------- */
-#drawer { display: grid; gap: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); max-height: 58vh; overflow-y: auto; }
-.drawer-head { display: flex; align-items: center; gap: 12px; }
-.drawer-head b { font-size: calc(15px * var(--s)); }
-.drawer-head .chip { margin-left: auto; min-height: calc(34px * var(--s)); }
-.drawer-body { display: flex; flex-wrap: wrap; gap: 5px 6px; }
-/* 意味のまとまり（時刻・日付・観測地 …）ごとに、うすい枠で囲む。名前は左はしの小さい字 */
-.box { background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(150, 168, 255, 0.22); border-radius: 12px; padding: 3px 8px; flex-wrap: wrap; }
-.box.has-slider { flex: 1 1 calc(560px * var(--s)); }
-.home { display: flex; flex: 1; min-width: calc(250px * var(--s)); }
+/* ---------- 「くわしい操作」の操作盤（開いたときだけ出る） ---------- */
+/* まとまりは4つ（いつ／どこで／どこを見る／何を出す）。その上に、いまのモードの操作を目立つ色で出す。
+   3D をせまくしすぎないよう、帯は3段まで（モードの帯・「いつ」の帯・残り3つを横にならべた帯） */
+#drawer { padding-bottom: 4px; border-bottom: 1px solid var(--line); max-height: 46vh; overflow-y: auto; }
+#drawer .chip { padding-left: calc(8px * var(--s)); padding-right: calc(8px * var(--s)); font-size: calc(14px * var(--s)); }
+.panel-main { display: grid; gap: 4px; }
+.band {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 5px; min-width: 0;
+  background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(150, 168, 255, 0.22); border-radius: 12px; padding: 2px 6px;
+}
+.bands { display: flex; gap: 4px; }
+.bands > .band { flex: 0 1 auto; flex-wrap: nowrap; align-items: stretch; }
+.bands > .band:last-child { flex: 1 1 auto; }
+#places { width: calc(200px * var(--s)); align-content: center; gap: 3px 5px; }
+.rows { display: grid; gap: 3px; align-content: center; min-width: 0; }
+.pr { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 5px; min-height: calc(40px * var(--s)); }
+/* まとまりの名前：小さい印＋ことば */
+.pg-name {
+  display: flex; align-items: center; gap: 5px; flex: none; align-self: stretch; margin-right: 4px; padding-right: 8px;
+  border-right: 1px solid rgba(150, 168, 255, 0.25); font-size: calc(14px * var(--s)); line-height: 1.15; white-space: nowrap;
+}
+.pg-name i { font-style: normal; font-size: calc(17px * var(--s)); width: 1.1em; text-align: center; }
+.pg-name.v { flex-direction: column; justify-content: center; gap: 1px; text-align: center; font-size: calc(13px * var(--s)); margin-right: 2px; padding-right: 6px; }
+.pg-name.when { color: #ffe59a; }
+.pg-name.where { color: #ffb3c7; }
+.pg-name.look { color: #8fe9cf; }
+.pg-name.out { color: #c9d4ff; }
+.pg-name.mode { color: #2a1500; background: #ffb84a; border: 0; border-radius: 9px; padding: 0 9px; margin: 2px 6px 2px 0; }
+.mode-band { border-color: rgba(255, 184, 74, 0.6); background: rgba(255, 184, 74, 0.1); }
+.sep { width: 1px; align-self: stretch; margin: 4px 4px; background: rgba(150, 168, 255, 0.3); }
+#pg-when { gap: 4px 14px; }
+#pg-when > .group { flex-wrap: nowrap; }
+#when-time, #dates { flex: 1 1 auto; }
+.home { display: flex; flex: 1; min-width: calc(190px * var(--s)); }
 .home:empty { display: none; }
-.home .sticks { display: none; }
-.home .slide-wrap { padding-bottom: 0; }
-.home .slide > .hint { display: none; } /* 枠の名前と同じなので */
+.home .sticks, .home #ticks, .home #date-ticks, .home #lock-note, body.time-locked .home #lock-note { display: none; }
+.home .slide-wrap, .home #time-wrap, .home #date-wrap { padding-bottom: 0; }
+.home .slide > .hint { display: none; } /* すぐ左に名前があるので */
+#place-now { padding-left: 4px; color: #ffb3c7; }
+#places .chip.on { background: linear-gradient(180deg, #ff9ab5, #e0607f); color: #2a0612; }
 .mode-row { display: none; }
-body.mode-annual .mode-row[data-for="annual"], body.mode-moon .mode-row[data-for="moon"],
-body.mode-venus .mode-row[data-for="venus"] { display: flex; }
+body.mode-annual .mode-row[data-for~="annual"], body.mode-season .mode-row[data-for~="season"],
+body.mode-moon .mode-row[data-for~="moon"], body.mode-venus .mode-row[data-for~="venus"] { display: flex; }
 #eclipse-tools { display: none; }
 body.eclipse #eclipse-tools { display: flex; }
 /* 問題で固定中は、モードの操作もできない */
 body.time-locked .mode-row { pointer-events: none; opacity: 0.45; }
+/* 人目線がかくれている・出していない間は、人目線の操作を休ませる */
+.human-only[inert] { opacity: 0.4; }
+body.panes-god #face-row { display: none; }
+#face-row .chip { min-width: calc(42px * var(--s)); padding-left: 4px; padding-right: 4px; }
+#face-row .chip.on, #tracks .chip.on { background: linear-gradient(180deg, #49d9b1, #1fa884); color: #04241a; }
+#main-step:not(:has(.chip)) { display: none; }
+/* 地面を透かしているときの一言（人目線の上のはし。下は説明の枠が来るので） */
+#under-note {
+  position: absolute; left: 50%; top: 6px; transform: translateX(-50%); z-index: 3; pointer-events: none; white-space: nowrap;
+  font-size: calc(13px * var(--s)); color: #ffe59a; background: rgba(8, 12, 40, 0.78); border: 1px solid rgba(255, 229, 154, 0.5);
+  border-radius: 999px; padding: 2px 12px;
+}
+#under-note b { font-weight: 700; }
+body.cover-human #under-note { display: none; }
 .foot { display: flex; justify-content: space-between; gap: 12px; font-size: calc(13px * var(--s)); color: var(--sub); }
 
 /* ---------- 問題モード ---------- */
@@ -421,17 +461,14 @@ body.mode-scale #scale-bar {
 /* ---------- 「表示」メニュー（文字や線の、表示する・しない） ---------- */
 /* 「くわしい操作」の中のボタンから開く。バーのすぐ上に出る */
 #btn-show.some-off { border-color: #ffb84a; color: #ffe59a; }
-#show-menu {
-  position: absolute; z-index: 8; right: 12px; bottom: calc(100% + 6px); width: min(calc(100vw - 24px), calc(720px * var(--s)));
-  background: rgba(14, 20, 56, 0.96); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
-  font-size: calc(14px * var(--s));
-}
+#show-menu { font-size: calc(14px * var(--s)); padding: 2px 2px 0; }
+#show-menu .show-top b { font-size: calc(15px * var(--s)); margin-right: 6px; }
 #show-menu .show-top { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
-#show-menu #show-close { margin-left: auto; }
-#show-menu .show-cols { display: grid; grid-template-columns: 1fr 2fr; gap: 2px 10px; }
+#show-menu .show-cols { display: grid; grid-template-columns: 2fr 3fr 1.3fr; gap: 2px 14px; }
+#show-menu fieldset[data-group="god"] { column-count: 2; column-gap: 10px; }
 #show-menu fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-#show-menu fieldset[data-group="human"] { column-count: 2; column-gap: 10px; }
-#show-menu fieldset[data-group="both"] { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 14px; }
+#show-menu fieldset[data-group="human"] { column-count: 3; column-gap: 10px; }
+#show-menu fieldset[data-group="human"] label, #show-menu fieldset label { white-space: nowrap; }
 #show-menu legend { color: var(--sub); font-size: 0.93em; padding: 0; }
 #show-menu label { display: flex; align-items: center; gap: 6px; min-height: calc(28px * var(--s)); cursor: pointer; break-inside: avoid; }
 #show-menu input { width: calc(20px * var(--s)); height: calc(20px * var(--s)); flex: none; }
@@ -467,8 +504,16 @@ body.off-modeTags #god-legend { display: none !important; }
   #scale-info { top: auto; bottom: 10px; left: 12px; right: 12px; width: auto; }
   #scale-bar .numbers { flex-basis: 100%; justify-content: center; }
 }
-@media (max-width: 640px) {
+@media (max-width: 1340px) {
+  .bands { flex-wrap: wrap; }
+  .bands > .band { flex: 1 1 auto; }
+}
+@media (max-width: 1100px) {
   #main-slot { order: 5; flex-basis: 100%; }
+  #show-menu .show-cols { grid-template-columns: 1fr; }
+  #show-menu fieldset[data-group="human"] { column-count: 2; }
+}
+@media (max-width: 640px) {
   #problem { max-width: 150px; }
 }
 
@@ -488,3 +533,6 @@ body.big .view-title small { display: none; }
   body.big #header { gap: 8px; }
   body.big #problem { max-width: 180px; }
 }
+
+/* 神目線だけを出している間は、人目線の操作をうすくして休ませる */
+body.no-human #drawer .human-only { opacity: 0.4; pointer-events: none; }

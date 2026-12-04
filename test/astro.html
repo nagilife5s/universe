@@ -11,7 +11,7 @@
 <p id="summary">読み込み中…（file:// では動きません。http://localhost で開いてください）</p>
 <ul id="list"></ul>
 <script type="module">
-  import { runTests } from './astro.tests.js?v=0.11.2';
+  import { runTests } from './astro.tests.js?v=0.12.0';
   const results = runTests();
   const bad = results.filter((r) => !r.ok).length;
   document.getElementById('summary').textContent = `${results.length - bad} / ${results.length} 合格`;

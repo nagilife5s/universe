@@ -1,10 +1,10 @@
 // 問題モード：問題を選ぶ → 状況をセット → 予想 → 「予想したら確かめる」で表示
-import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.11.2';
-import { PROBLEMS, findProblem } from '../data/problems.js?v=0.11.2';
-import { getTracked } from '../derive.js?v=0.11.2';
-import * as A from '../astro.js?v=0.11.2';
+import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.12.0';
+import { PROBLEMS, findProblem } from '../data/problems.js?v=0.12.0';
+import { getTracked } from '../derive.js?v=0.12.0';
+import * as A from '../astro.js?v=0.12.0';
 
-import { setText } from '../renderer-text.js?v=0.11.2';
+import { setText } from '../renderer-text.js?v=0.12.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -131,7 +131,7 @@ export function setupProblems({ god, stage }) {
   });
 
   const cover = $('cover');
-  const humanTools = [...document.querySelectorAll('#human-tools, #star-tools')];
+  const humanTools = [...document.querySelectorAll('.human-only')];
   const modeRows = [...document.querySelectorAll('.mode-row')];
   function render() {
     const p = findProblem(state.problem);

@@ -1,10 +1,10 @@
 // 金星のモード：内惑星の見え方。位置によって、形と大きさ、見える時間と方角が変わる
-import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.11.2';
-import { plainTexture, glowTexture } from '../objects/textures.js?v=0.11.2';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.11.2';
-import { ORBIT_R, DOME_R } from '../constants.js?v=0.11.2';
-import { state, setState, getPlace } from '../state.js?v=0.11.2';
-import * as A from '../astro.js?v=0.11.2';
+import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.12.0';
+import { plainTexture, glowTexture } from '../objects/textures.js?v=0.12.0';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.12.0';
+import { ORBIT_R, DOME_R } from '../constants.js?v=0.12.0';
+import { state, setState, getPlace } from '../state.js?v=0.12.0';
+import * as A from '../astro.js?v=0.12.0';
 
 const THREE = window.THREE;
 const VENUS_R = ORBIT_R * A.VENUS_A;
@@ -83,17 +83,18 @@ export function createVenusMode({ god, human }) {
 
     // --- 人目線 ---
     const p = A.eclipticAltAz(d.lambda + v.elong, 0, d.T, d.lat);
-    const seen = p.alt > 0 && Math.abs(v.elong) >= 8 && !st.hidden.human;
-    human.setTarget('金星', p.az, seen ? p.alt : -1); // 画面の外にあるとき「金星は右 →」を出す
+    const below = p.alt <= 0 && !!st.under; // 地面を透かしているときは、地平線の下の金星も、うすく出す
+    const seen = (p.alt > 0 || below) && Math.abs(v.elong) >= 8 && !st.hidden.human;
+    human.setTarget('金星', p.az, seen && !below ? p.alt : -1); // 画面の外にあるとき「金星は右 →」を出す
     hVenus.visible = seen;
     hLabel.visible = seen && labelsOn;
     if (seen) {
       hVenus.position.copy(human.domePoint(p.az, p.alt, DOME_R * 0.99));
       hVenus.scale.setScalar(human.isInside() ? 3.2 : 6);
-      hVenus.material.opacity = d.sun.alt > 6 ? 0.25 : 1; // 太陽が高い昼は、明るくて見えない
+      hVenus.material.opacity = below ? 0.5 : d.sun.alt > 6 ? 0.25 : 1; // 太陽が高い昼は、明るくて見えない
       hLabel.position.copy(human.labelPoint(p.az, p.alt, 6));
       if (!human.isInside()) hLabel.position.y += 5; // 金星の点を隠さないよう、少し上
-      setText(hLabel, '金星（' + info.name + '）');
+      setText(hLabel, below ? '金星（地面の下）' : '金星（' + info.name + '）');
     }
 
   }
