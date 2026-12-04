@@ -1,11 +1,11 @@
 // 神目線（宇宙から見る）：太陽・公転軌道・自転する地球・「あなた」・時刻帯
-import { makeLabel, setText } from '../renderer.js?v=0.11.1';
-import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.11.1';
-import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.11.1';
-import { createSpaceStars } from '../objects/sky.js?v=0.11.1';
-import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.11.1';
-import * as A from '../astro.js?v=0.11.1';
-import { getPlace } from '../state.js?v=0.11.1';
+import { makeLabel, setText } from '../renderer.js?v=0.11.2';
+import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.11.2';
+import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.11.2';
+import { createSpaceStars } from '../objects/sky.js?v=0.11.2';
+import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.11.2';
+import * as A from '../astro.js?v=0.11.2';
+import { getPlace } from '../state.js?v=0.11.2';
 
 const THREE = window.THREE;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -29,10 +29,11 @@ export function createGodView(stage, el) {
   // --- 太陽 ---
   const sun = new THREE.Mesh(new THREE.SphereGeometry(SUN_R, 48, 24), sunMaterial(sunTexture()));
   const additive = { blending: THREE.AdditiveBlending, depthWrite: false, transparent: true };
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), ...additive }));
-  glow.scale.set(SUN_R * 5.2, SUN_R * 5.2, 1);
-  const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: coronaTexture(), ...additive }));
-  corona.scale.set(SUN_R * 11, SUN_R * 11, 1);
+  // グローとコロナは、ひかえめに（まぶしすぎると、表面のもようや近くの札が見えない）
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), ...additive, opacity: 0.7 }));
+  glow.scale.set(SUN_R * 4, SUN_R * 4, 1);
+  const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: coronaTexture(), ...additive, opacity: 0.7 }));
+  corona.scale.set(SUN_R * 8.5, SUN_R * 8.5, 1);
   sun.add(corona, glow);
   const sunLabel = makeLabel('太陽', 'tag sun body');
   sunLabel.position.set(0, -SUN_R - 3, 0);

@@ -86,8 +86,8 @@ void main() {
   col = mix(col, vec3(1.0, 0.5, 0.2), glow * 0.85);
   col += vec3(1.0, 0.75, 0.5) * low * (1.0 - smoothstep(0.0, 0.25, h)) * 0.12;
   // 太陽のまわりは明るい
-  float near = pow(max(dot(d, normalize(sunDir)), 0.0), 24.0) * smoothstep(-0.05, 0.1, sunAlt);
-  col += vec3(1.0, 0.9, 0.7) * near * 0.5;
+  float near = pow(max(dot(d, normalize(sunDir)), 0.0), 40.0) * smoothstep(-0.05, 0.1, sunAlt);
+  col += vec3(1.0, 0.9, 0.7) * near * 0.26;
   // 日食：空ぜんたいが夕方のあとのように暗くなる（太陽のまわりだけ、少し明るさが残る）
   col = mix(col, col * vec3(0.16, 0.19, 0.34) + vec3(1.0, 0.85, 0.7) * near * 0.25, dim);
   gl_FragColor = vec4(col, alpha * (0.7 + 0.3 * day));

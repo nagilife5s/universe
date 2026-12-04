@@ -1,14 +1,14 @@
 // 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つ：
 //   sky  … 空を見上げる（標準）。半球の中心にいる「あなた」の目の位置から空を見る
 //   dome … 透明半球で見る。教科書の透明半球の図のように、半球を外から見る
-import { makeLabel, setText } from '../renderer.js?v=0.11.1';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.11.1';
-import { skyMaterial } from '../objects/materials.js?v=0.11.1';
-import * as A from '../astro.js?v=0.11.1';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.11.1';
-import { createDomeStars } from '../objects/sky.js?v=0.11.1';
-import { state as appState, setState } from '../state.js?v=0.11.1';
-import * as L from './look.js?v=0.11.1';
+import { makeLabel, setText } from '../renderer.js?v=0.11.2';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.11.2';
+import { skyMaterial } from '../objects/materials.js?v=0.11.2';
+import * as A from '../astro.js?v=0.11.2';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.11.2';
+import { createDomeStars } from '../objects/sky.js?v=0.11.2';
+import { state as appState, setState } from '../state.js?v=0.11.2';
+import * as L from './look.js?v=0.11.2';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -101,9 +101,10 @@ export function createHumanView(stage, el) {
   // --- 太陽 ---
   const sun = new THREE.Mesh(new THREE.SphereGeometry(2.6, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffdc80 }));
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
+    map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6,
   }));
-  glow.scale.set(30, 30, 1);
+  // 光の輪は小さく・うすく（太陽の丸い形と、近くの札や通り道の線が見えるように。白い芯は太陽の丸より小さい）
+  glow.scale.set(16, 16, 1);
   sun.add(glow);
   const sunLabel = makeLabel('太陽', 'tag sun body');
   scene.add(sun, sunLabel);
