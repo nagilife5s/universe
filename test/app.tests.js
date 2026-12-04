@@ -1,22 +1,22 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.12.0';
-import { PROBLEMS } from '../js/data/problems.js?v=0.12.0';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars } from '../js/data/stars.js?v=0.12.0';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.12.0';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.12.0';
-import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.12.0';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.12.0';
-import { derive, getTracked } from '../js/derive.js?v=0.12.0';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.12.0';
-import * as A from '../js/astro.js?v=0.12.0';
-import * as C from '../js/data/cosmos.js?v=0.12.0';
-import { insetPlan } from '../js/ui/inset.js?v=0.12.0';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.12.0';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.12.0';
-import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.12.0';
-import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.12.0';
-import * as L from '../js/views/look.js?v=0.12.0';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.12.0';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.12.1';
+import { PROBLEMS } from '../js/data/problems.js?v=0.12.1';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars } from '../js/data/stars.js?v=0.12.1';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.12.1';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.12.1';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.12.1';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.12.1';
+import { derive, getTracked } from '../js/derive.js?v=0.12.1';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.12.1';
+import * as A from '../js/astro.js?v=0.12.1';
+import * as C from '../js/data/cosmos.js?v=0.12.1';
+import { insetPlan } from '../js/ui/inset.js?v=0.12.1';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.12.1';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.12.1';
+import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.12.1';
+import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.12.1';
+import * as L from '../js/views/look.js?v=0.12.1';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.12.1';
 
 export function runAppTests() {
   const results = [];
@@ -411,6 +411,19 @@ export function runAppTests() {
     setState({ panes: 'both', mode: 'diurnal' });
     ok('主役のスライダー：日周は時刻、年周・季節は日付、月・金星はその位置（1本だけ）', MAIN_SLIDER.diurnal === 'time' && MAIN_SLIDER.annual === 'date' && MAIN_SLIDER.season === 'date' && MAIN_SLIDER.moon === 'moon' && MAIN_SLIDER.venus === 'venus'
       && MODES.filter((m) => m !== 'scale').every((m) => typeof MAIN_SLIDER[m] === 'string'));
+  }
+
+  // --- 人目線の視野：横を基準にする ---
+  {
+    const both = L.skyFov(615 / 674), solo = L.skyFov(1366 / 674), wide = L.skyFov(1800 / 670), tall = L.skyFov(820 / 480);
+    ok('視野：横長の枠（人目線だけ・電子黒板）でも、左右は90°（広角にならない）', Math.abs(solo.h - 90) < 0.01 && Math.abs(wide.h - 90) < 0.01 && Math.abs(tall.h - 90) < 0.01, JSON.stringify([solo, wide]));
+    ok('視野：正方形に近い枠（両方）は、上下を80°でおさえる。左右は 70〜90°', both.v === L.SKY_VFOV_MAX && both.h > 70 && both.h <= 90, JSON.stringify(both));
+    ok('視野：南を向くと、東と西（左右90°）は画面の外', [both, solo, wide].every((f) => f.h / 2 < 90 - 40));
+    ok('視野：拡大・縮小は 40°〜100°', L.clampHfov(10) === 40 && L.clampHfov(300) === 100 && Math.abs(L.skyFov(2, 40).h - 40) < 0.01 && Math.abs(L.skyFov(2, 100).h - 100) < 0.01 && L.skyFov(2, 500).h <= 100.01);
+    ok('視野：「正面」では、どの枠でも地平線が画面の下のほうに入る', [both, solo, wide].every((f) => { const low = L.pitchHome(f.v) - f.v / 2; return low < -3 && low > -15 && L.pitchHome(f.v) >= L.PITCH_MIN; }), JSON.stringify([L.pitchHome(both.v), L.pitchHome(wide.v)]));
+    const pw = L.pitchHome(wide.v);
+    ok('視野：横長の枠で、夏至の南中の太陽（78°）は「上」。そこまで見上げると入る', L.lookHint(0, pw, 180, 78.4, wide.h, wide.v) === 'up' && L.lookHint(0, L.pitchToShow(pw, 78.4, 0, wide.v), 180, 78.4, wide.h, wide.v) === null);
+    ok('視野：向いている方角の名前（8方位）', L.facingName(0) === '南' && L.facingName(90) === '東' && L.facingName(-90) === '西' && L.facingName(180) === '北' && L.facingName(45) === '南東' && L.facingName(-135) === '北西');
   }
 
   // --- 地面を透かす ---

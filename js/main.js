@@ -1,20 +1,20 @@
-import { createStage } from './renderer.js?v=0.12.0';
-import { createGodView } from './views/god.js?v=0.12.0';
-import { createHumanView } from './views/human.js?v=0.12.0';
-import { state, setState, subscribe, getPlace, MODES, MODE_CAM } from './state.js?v=0.12.0';
-import { derive } from './derive.js?v=0.12.0';
-import { setupControls } from './ui/controls.js?v=0.12.0';
-import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.12.0';
-import { setupInset } from './ui/inset.js?v=0.12.0';
-import { registry } from './modes/kit.js?v=0.12.0';
-import { setupUrl, applyHash } from './ui/url.js?v=0.12.0';
-import { monthDayToDay } from './astro.js?v=0.12.0';
-import { createScaleView } from './views/scale.js?v=0.12.0';
-import { setupScaleUI } from './ui/scale-ui.js?v=0.12.0';
-import { createAnnualMode } from './modes/annual.js?v=0.12.0';
-import { createSeasonMode } from './modes/season.js?v=0.12.0';
-import { createMoonMode } from './modes/moon.js?v=0.12.0';
-import { createVenusMode } from './modes/venus.js?v=0.12.0';
+import { createStage } from './renderer.js?v=0.12.1';
+import { createGodView } from './views/god.js?v=0.12.1';
+import { createHumanView } from './views/human.js?v=0.12.1';
+import { state, setState, subscribe, getPlace, MODES, MODE_CAM } from './state.js?v=0.12.1';
+import { derive } from './derive.js?v=0.12.1';
+import { setupControls } from './ui/controls.js?v=0.12.1';
+import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.12.1';
+import { setupInset } from './ui/inset.js?v=0.12.1';
+import { registry } from './modes/kit.js?v=0.12.1';
+import { setupUrl, applyHash } from './ui/url.js?v=0.12.1';
+import { monthDayToDay } from './astro.js?v=0.12.1';
+import { createScaleView } from './views/scale.js?v=0.12.1';
+import { setupScaleUI } from './ui/scale-ui.js?v=0.12.1';
+import { createAnnualMode } from './modes/annual.js?v=0.12.1';
+import { createSeasonMode } from './modes/season.js?v=0.12.1';
+import { createMoonMode } from './modes/moon.js?v=0.12.1';
+import { createVenusMode } from './modes/venus.js?v=0.12.1';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;

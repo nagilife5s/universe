@@ -4,14 +4,42 @@
 //   yaw   … 南を向いたときが 0°。左（東）へ回ると＋。カメラの回転と同じ
 //   pitch … 見上げる角度。0° = 地平線、90° = 天頂（真上）
 // 方位は 北=0°、東=90°、南=180°、西=270°
-import { norm180, norm360 } from '../astro.js?v=0.12.0';
+import { norm180, norm360 } from '../astro.js?v=0.12.1';
 
 export const FACING_ANGLE = { S: 0, E: 90, N: 180, W: -90 }; // 向くボタンの yaw
 export const PITCH_HOME = 30; // 「正面」の見上げる角度（地平線が画面の下のほうに来る）
 export const PITCH_MIN = 8; // これより下は向けない（地面ばかりにならないように）
 export const PITCH_MAX = 90; // 天頂まで見上げられる
 export const PITCH_MIN_UNDER = -85; // 「地面を透かす」の間は、足の下まで見下ろせる
-export const SKY_FOV = 80; // 上下の視野（度）
+export const SKY_FOV = 80; // 上下の視野の目安（度）。じっさいの視野は skyFov() が横の視野から決める
+// 視野は「横」を基準に決める（人が正面を向いて自然に見える広さ）。横長の画面でも広角にならない
+export const SKY_HFOV = 90; // 左右の視野の標準（度）。南を向くと、東と西は画面のはしの外
+export const SKY_HFOV_MIN = 40; // いちばん拡大したとき
+export const SKY_HFOV_MAX = 100; // いちばん広く見たとき
+export const SKY_VFOV_MAX = 80; // 上下はこれより広げない（正方形や縦長の枠で、上下が広角にならないように）
+export function clampHfov(h) {
+  return Math.max(SKY_HFOV_MIN, Math.min(SKY_HFOV_MAX, h));
+}
+/**
+ * 空を見上げる視点の視野。横の視野 hfov を基準に、上下は枠のたて横の比から決める
+ * @param aspect 枠の 幅÷高さ
+ * @returns {{v:number, h:number}} 上下・左右の視野（度）
+ */
+export function skyFov(aspect, hfov = SKY_HFOV) {
+  const R = Math.PI / 180;
+  const a = Math.max(0.05, aspect);
+  let v = (2 * Math.atan(Math.tan((clampHfov(hfov) * R) / 2) / a)) / R;
+  if (v > SKY_VFOV_MAX) v = SKY_VFOV_MAX;
+  return { v, h: (2 * Math.atan(Math.tan((v * R) / 2) * a)) / R };
+}
+/** 「正面」の見上げる角度：地平線が、画面の下から 1/8 の所に来る */
+export function pitchHome(vfov = SKY_FOV) {
+  return Math.max(PITCH_MIN, vfov * 0.375);
+}
+/** いま向いている方位の名前（8方位） */
+export function facingName(yaw) {
+  return ['北', '北東', '東', '南東', '南', '南西', '西', '北西'][Math.round(azOf(yaw) / 45) % 8];
+}
 
 // 透明半球（外から見る）を回すとき
 export const TILT_HOME = 26.6; // 見下ろす角度の標準（度）

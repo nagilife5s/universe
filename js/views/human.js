@@ -1,14 +1,14 @@
 // 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つ：
 //   sky  … 空を見上げる（標準）。半球の中心にいる「あなた」の目の位置から空を見る
 //   dome … 透明半球で見る。教科書の透明半球の図のように、半球を外から見る
-import { makeLabel, setText } from '../renderer.js?v=0.12.0';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.12.0';
-import { skyMaterial } from '../objects/materials.js?v=0.12.0';
-import * as A from '../astro.js?v=0.12.0';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.12.0';
-import { createDomeStars } from '../objects/sky.js?v=0.12.0';
-import { state as appState, setState } from '../state.js?v=0.12.0';
-import * as L from './look.js?v=0.12.0';
+import { makeLabel, setText } from '../renderer.js?v=0.12.1';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.12.1';
+import { skyMaterial } from '../objects/materials.js?v=0.12.1';
+import * as A from '../astro.js?v=0.12.1';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.12.1';
+import { createDomeStars } from '../objects/sky.js?v=0.12.1';
+import { state as appState, setState } from '../state.js?v=0.12.1';
+import * as L from './look.js?v=0.12.1';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -207,11 +207,14 @@ export function createHumanView(stage, el) {
   // yaw：南を向いたときが0。外から見るときは、半球のまわりを回る角度。中から見るときは、顔を向ける角度
   // pitch：中から見るときの、見上げる角度
   let yaw = 0;
-  let pitch = L.PITCH_HOME;
+  let pitch = L.pitchHome();
   let tilt = L.TILT_HOME; // 外から見るとき：見下ろす角度
   let zoom = 1; // 外から見るとき：近さ（大きいほど近い）
   let seenOffset = 0; // 見えている所のまん中は、正面より何度下か
   let seenFov = L.SKY_FOV; // 見えている所の、上下の広さ（度）
+  let hfov = L.SKY_HFOV; // 空を見上げるとき：左右の視野（ホイール・ピンチで 40〜100°）
+  let vfov = L.SKY_FOV; // そのときの上下の視野（枠のたて横の比で決まる）
+  const homePitch = () => L.pitchHome(vfov);
   let fit = 1; // 外から見るときの半球の大きさ（1 = 画面いっぱい）。見出しや説明の枠をよける分だけ小さくする
   function placeCamera() {
     if (inside) {
@@ -232,7 +235,16 @@ export function createHumanView(stage, el) {
   const titleEl = el.querySelector('.view-title');
   const insetEl = el.querySelector('#inset');
   const buttonsEl = el.querySelector('.view-buttons');
+  const facingEl = el.querySelector('#facing-now');
   view.onMeasure = (rect) => {
+    if (inside) {
+      // 横の視野を基準に、上下の視野を決める（横長の枠でも広角にしない）
+      const atHome = Math.abs(pitch - homePitch()) < 0.5;
+      vfov = L.skyFov(rect.w / rect.h, hfov).v;
+      view.baseFov = vfov;
+      view.minAspect = 0;
+      if (atHome && !turning) pitch = homePitch(); // 「正面」のままなら、地平線が同じ高さに見えるように合わせる
+    }
     const box = el.getBoundingClientRect();
     const top = titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - box.top) : 0;
     let bottom = 0;
@@ -256,7 +268,8 @@ export function createHumanView(stage, el) {
     const buttonsH = buttonsEl ? Math.max(0, box.bottom - buttonsEl.getBoundingClientRect().top) : 0;
     view.shift.y = inside ? -(bottom + buttonsH * 0.7) : (top - bottom) / 2; // 地平線と方位の印が、下のボタンや枠に隠れないように
     // 見えている所（見出しの下〜枠やボタンの上）のまん中が、カメラの正面から何度下にあるか・上下に何度見えているか
-    const degPerPx = L.SKY_FOV / rect.h;
+    const degPerPx = (inside ? vfov : L.SKY_FOV) / rect.h;
+    if (facingEl) facingEl.style.bottom = Math.round(bottom + 8) + 'px'; // 説明の枠があるときは、その上に
     const freeBottom = bottom + buttonsH;
     seenOffset = ((top - freeBottom) / 2 - view.shift.y) * degPerPx;
     seenFov = Math.max(20, (rect.h - top - freeBottom) * degPerPx);
@@ -306,7 +319,10 @@ export function createHumanView(stage, el) {
   }
   /** 正面にもどす：いま向いている方角のまま、見上げる角度をもどす */
   function level() {
-    if (inside) turnTo(L.FACING_ANGLE[appState.facing], L.PITCH_HOME);
+    if (inside) {
+      if (hfov !== L.SKY_HFOV) { hfov = L.SKY_HFOV; stage.relayout(); }
+      turnTo(L.FACING_ANGLE[appState.facing], L.pitchHome(L.skyFov(view.rect.w / Math.max(1, view.rect.h)).v));
+    }
     else turnTo(L.FACING_ANGLE[appState.facing], pitch, true, L.TILT_HOME, 1);
   }
 
@@ -331,12 +347,16 @@ export function createHumanView(stage, el) {
   });
   el.addEventListener('pointermove', (e) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size === 2 && !inside) {
+    if (touches.size === 2) {
       const [a, b] = [...touches.values()];
       const now = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch > 0 && now > 0) zoom = L.clampZoom((zoom * now) / pinch);
+      if (pinch > 0 && now > 0) {
+        if (inside) hfov = L.clampHfov((hfov * pinch) / now); // 指を広げると拡大（視野がせまくなる）
+        else zoom = L.clampZoom((zoom * now) / pinch);
+      }
       pinch = now;
       if (drag) { drag.x = e.clientX; drag.y = e.clientY; }
+      if (inside) stage.relayout();
       placeCamera();
       return;
     }
@@ -368,9 +388,15 @@ export function createHumanView(stage, el) {
     }
   };
   el.addEventListener('wheel', (e) => {
-    if (inside || view.hidden || e.target.closest('#inset, #cover, select')) return;
+    if (view.hidden || e.target.closest('#inset, #cover, select')) return;
     e.preventDefault();
-    zoom = L.clampZoom(zoom * Math.exp(-e.deltaY * 0.0015));
+    if (inside) {
+      // 空を見上げるとき：視野を変える（上へ回すと拡大）
+      hfov = L.clampHfov(hfov * Math.exp(e.deltaY * 0.0015));
+      stage.relayout();
+    } else {
+      zoom = L.clampZoom(zoom * Math.exp(-e.deltaY * 0.0015));
+    }
     placeCamera();
   }, { passive: false });
   el.addEventListener('pointerup', endDrag);
@@ -410,6 +436,13 @@ export function createHumanView(stage, el) {
     if (marks.noon.visible) extras.push({ pos: marks.noon.position, w: 58, h: 26 });
     for (const key in dirs) if (dirs[key].visible) extras.push({ pos: dirs[key].position, w: 50, h: 50 });
     stars.frame(camera, view.rect, extras);
+    if (facingEl) {
+      const text = inside && !lastPole ? L.facingName(yaw) + 'を向いています' : '';
+      if (facingEl.textContent !== text) {
+        facingEl.textContent = text;
+        facingEl.hidden = !text;
+      }
+    }
     if (!hintEl) return;
     let dir = null;
     if (inside && target && !drag) {
@@ -460,7 +493,8 @@ export function createHumanView(stage, el) {
     zenith.position.copy(inside ? domePoint(0, 90) : new THREE.Vector3(0, DOME_R + 3, 0));
     for (const key in dirs) dirs[key].position.copy(inside ? domePoint(DIR_AZ[key], 3.5) : domePoint(DIR_AZ[key], 0, DOME_R + 5));
     el.classList.toggle('sky', inside);
-    if (!inside) pitch = L.PITCH_HOME;
+    hfov = L.SKY_HFOV;
+    if (!inside) pitch = homePitch();
     tilt = L.TILT_HOME;
     zoom = 1;
     yaw = L.FACING_ANGLE[appState.facing];
@@ -500,7 +534,8 @@ export function createHumanView(stage, el) {
       lastScene = scene0;
       if (turning) turning();
       turning = null;
-      pitch = L.PITCH_HOME;
+      if (hfov !== L.SKY_HFOV) { hfov = L.SKY_HFOV; stage.relayout(); }
+      pitch = homePitch();
       tilt = L.TILT_HOME;
       zoom = 1;
       yaw = L.FACING_ANGLE[state.facing];
@@ -599,7 +634,7 @@ export function createHumanView(stage, el) {
   const api = {
     view, scene, update, domePoint, labelPoint, level, setDim, face,
     /** いまの見方（確認用） */
-    getLook: () => ({ yaw, pitch, tilt, zoom, inside }),
+    getLook: () => ({ yaw, pitch, tilt, zoom, inside, hfov, vfov, camFov: camera.fov, aspect: camera.aspect }),
     /** 中から見ているか */
     isInside: () => inside,
     /** 印の大きさの倍率（中から見るときは小さく） */

@@ -348,6 +348,12 @@ body.panes-god #face-row { display: none; }
   border-radius: 999px; padding: 2px 12px;
 }
 #under-note b { font-weight: 700; }
+/* いま向いている方角（人目線の下のまん中。東や西の印が画面の外に出ても迷わないように） */
+#facing-now {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 3; pointer-events: none; white-space: nowrap;
+  font-size: calc(13px * var(--s)); font-weight: 700; color: #04241a; background: rgba(73, 217, 177, 0.92); border-radius: 999px; padding: 1px 12px;
+}
+body.cover-human #facing-now, body.off-hdirs #facing-now { display: none; }
 body.cover-human #under-note { display: none; }
 .foot { display: flex; justify-content: space-between; gap: 12px; font-size: calc(13px * var(--s)); color: var(--sub); }
 
