@@ -2,13 +2,14 @@
 //
 // 星はぜんぶ「赤道座標のままの球」に置き、その球ごと回す（星を1つずつ計算しないので軽い）。
 // 星は1つの Points、星座の線は1つの Mesh にまとめてある
-import { makeLabel, setText } from '../renderer.js?v=0.12.1';
-import { glowTexture } from './textures.js?v=0.12.1';
-import { STARS, CONSTELLATIONS, eqVec, starsOf, constellationCenter, faintStars } from '../data/stars.js?v=0.12.1';
-import { STAR_SPHERE_R } from '../constants.js?v=0.12.1';
-import { declutter } from './declutter.js?v=0.12.1';
-import { ART, artOutlines, artRadius, planeToVec, starPlane } from '../data/art.js?v=0.12.1';
-import * as A from '../astro.js?v=0.12.1';
+import { makeLabel, setText } from '../renderer.js?v=0.13.0';
+import { glowTexture } from './textures.js?v=0.13.0';
+import { STARS, CONSTELLATIONS, eqVec, starsOf, constellationCenter, faintStars } from '../data/stars.js?v=0.13.0';
+import { STAR_SPHERE_R } from '../constants.js?v=0.13.0';
+import { declutter } from './declutter.js?v=0.13.0';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, planeOf } from '../data/art.js?v=0.13.0';
+import { ART_IMAGES, artImageUrl, artImageGrid } from '../data/art-images.js?v=0.13.0';
+import * as A from '../astro.js?v=0.13.0';
 
 const THREE = window.THREE;
 const ORION_NAMES = ['betelgeuse', 'rigel']; // オリオン座を追うときは、昼でも名前を出す星
@@ -246,6 +247,110 @@ function makeArt(R, clip) {
   };
 }
 
+// ---------- 星座の絵（画像）。ART_IMAGES にある星座は、線画の代わりに画像を貼る ----------
+// 画像は、はじめて絵を出すときに読みこむ（使わないうちは通信もメモリも使わない）。
+// 読みこめなかった星座は、線画のまま。テクスチャは人目線と神目線で共有する（1星座に1枚）
+const ART_VERSION = (() => {
+  try { return new URL(import.meta.url).searchParams.get('v') || ''; } catch (e) { return ''; }
+})();
+const artImages = {}; // key → { state: 'loading' | 'ok' | 'failed', tex, waiters }
+let artImageListener = null;
+/** 画像が読みこめた（読みこめなかった）ときに呼ぶ関数。画面をかき直すために main.js が入れる */
+export function setArtImageListener(fn) {
+  artImageListener = fn;
+}
+/** その星座の画像のテクスチャ（まだなら null。読みこみを始める）。done は、読みこめたときに1回呼ばれる */
+function artImageTexture(key, done) {
+  if (!ART_IMAGES[key]) return null;
+  let it = artImages[key];
+  if (it && it.state === 'ok') return it.tex;
+  if (it && it.state === 'failed') return null;
+  if (!it) {
+    it = artImages[key] = { state: 'loading', tex: null, waiters: [] };
+    new THREE.TextureLoader().load(artImageUrl(key, ART_VERSION), (tex) => {
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.anisotropy = 4;
+      it.tex = tex;
+      it.state = 'ok';
+      for (const w of it.waiters) w(tex);
+      it.waiters = [];
+      if (artImageListener) artImageListener(key, true);
+    }, undefined, () => {
+      it.state = 'failed'; // 線画のまま
+      it.waiters = [];
+      if (artImageListener) artImageListener(key, false);
+    });
+  }
+  if (done) it.waiters.push(done);
+  return null;
+}
+/** その星座は、画像の絵を出せるか（読みこみが終わっているか） */
+const artImageReady = (key) => !!(artImages[key] && artImages[key].state === 'ok');
+
+const IMG_VERT = `
+varying vec2 vUv; varying float vY;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vUv = uv; vY = w.y;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const IMG_FRAG = `
+uniform sampler2D map; uniform float uOp; uniform float uClip; uniform float uBelow;
+varying vec2 vUv; varying float vY;
+void main() {
+  vec4 t = texture2D(map, vUv);
+  float op = uOp;
+  if (uClip > 0.5 && vY < 0.0) op *= uBelow; // 地平線の下（uBelow = 0 なら消える）
+  float a = t.a * op;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(t.rgb, a);
+}`;
+// 絵のこさ。星と線が主役なので、絵はうすい背景にする（夜空で形が分かるくらい）
+export const ART_IMAGE_OPACITY = 0.3; // 人目線（夜空）
+export const ART_IMAGE_OPACITY_FIGURE = 0.42; // 神目線（年周運動の輪の、小さい絵）
+/** 人目線：画像の絵を、半球に貼る */
+function makeArtImages(R, clip) {
+  const group = new THREE.Group();
+  const meshes = {};
+  const uniforms = { uOp: { value: ART_IMAGE_OPACITY }, uClip: { value: clip ? 1 : 0 }, uBelow: { value: 0 } };
+  function build(key, tex) {
+    const g = artImageGrid(key, 8);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(g.vecs.flatMap((v) => [v[0] * R, v[1] * R, v[2] * R]), 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.uvs.flat(), 2));
+    geo.setIndex(g.index);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: tex }, uOp: uniforms.uOp, uClip: uniforms.uClip, uBelow: uniforms.uBelow },
+      vertexShader: IMG_VERT, fragmentShader: IMG_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.frustumCulled = false;
+    m.renderOrder = 0;
+    m.visible = false;
+    group.add(m);
+    meshes[key] = m;
+  }
+  return {
+    group,
+    ready: artImageReady,
+    /** 読みこみが終わった枚数（変わったら、線画と入れかえる） */
+    stamp: () => Object.keys(ART_IMAGES).filter((k) => artImages[k] && artImages[k].state !== 'loading').length,
+    setBelow(k) { uniforms.uBelow.value = k; },
+    setOpacity(k) { uniforms.uOp.value = ART_IMAGE_OPACITY * k; },
+    /** fn(星座のkey) → 出すなら true。load = true なら、まだの画像を読みこみ始める */
+    setVisible(fn, load) {
+      for (const key in ART_IMAGES) {
+        const want = !!fn(key);
+        if (want && load && !meshes[key]) {
+          const tex = artImageTexture(key);
+          if (tex) build(key, tex);
+        }
+        if (meshes[key]) meshes[key].visible = want;
+      }
+    },
+  };
+}
+
 /** 神目線：はるか遠くの宇宙にある星座（動かない）。太陽系のすぐ外にあるように見えないよう、ずっと外に置く */
 export function createSpaceStars(scene, radius = STAR_SPHERE_R) {
   // 赤道座標の球を、世界座標（黄道面が水平）に合わせる
@@ -319,6 +424,29 @@ export function createFigure(key, radius) {
   }
   group.add(art);
   group.userData.art = art;
+  // 画像の絵がある星座は、はじめて絵を出すときに読みこんで、線画と入れかえる（読みこめなければ線画のまま）
+  let imageAsked = false;
+  group.userData.loadImage = () => {
+    if (imageAsked || !ART_IMAGES[key]) return;
+    imageAsked = true;
+    const build = (tex) => {
+      const { c, e, n } = planeOf(key);
+      const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const g = artImageGrid(key, 6);
+      const pos = g.vecs.flatMap((v) => {
+        const d = dot3(v, c);
+        return [(-dot3(v, e) / d / (Math.PI / 180)) * size, (dot3(v, n) / d / (Math.PI / 180)) * size, -0.3];
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.uvs.flat(), 2));
+      geo.setIndex(g.index);
+      for (const child of art.children) child.visible = false; // 線画はしまう
+      art.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: ART_IMAGE_OPACITY_FIGURE, depthWrite: false, side: THREE.DoubleSide })));
+    };
+    const tex = artImageTexture(key, build);
+    if (tex) build(tex);
+  };
   const pts = [];
   for (const [a, b] of con.lines) pts.push(flat(a), flat(b));
   const lines = new THREE.LineSegments(
@@ -343,7 +471,8 @@ export function createDomeStars(scene, domePoint, R) {
   const cloud = makeCloud(R * 0.995, true, true);
   const fig = makeLines(R * 0.99, true);
   const art = makeArt(R * 0.985, true);
-  sphere.add(art.group, fig.mesh, cloud.points);
+  const pics = makeArtImages(R * 0.984, true); // 画像の絵（ある星座だけ。線画の代わり）
+  sphere.add(pics.group, art.group, fig.mesh, cloud.points);
   scene.add(sphere);
 
   // 名前の札：星座（まん中の上に置く）と、名前のある星
@@ -432,6 +561,7 @@ export function createDomeStars(scene, domePoint, R) {
     cloud.mat.uniforms.uBelow.value = under ? 0.62 : 0;
     fig.mat.uniforms.uBelow.value = under ? 0.7 : 0;
     art.setBelow(under ? 0.7 : 0);
+    pics.setBelow(under ? 0.7 : 0);
 
     // 球を、いまの空の向きに回す
     const at = (ra, dec) => {
@@ -442,7 +572,10 @@ export function createDomeStars(scene, domePoint, R) {
     sphere.matrixWorldNeedsUpdate = true;
 
     // 何を出すか：★星座がオフでも、年周運動では黄道十二星座だけは出す
-    const key = show + '|' + annual + '|' + state.track;
+    // 星座の絵：夜だけ。問題で「確かめる」を押すまでは出さない（答えのヒントになるので）
+    const artK = Math.max(0, Math.min(1, (nightK - 0.35) / 0.45));
+    const artOn = any && state.show.art && artK > 0 && !(state.problem && !state.revealed);
+    const key = show + '|' + annual + '|' + state.track + '|' + artOn + '|' + pics.stamp();
     if (key !== visKey) {
       visKey = key;
       const tracking = show && !!CONSTELLATIONS[state.track];
@@ -452,12 +585,14 @@ export function createDomeStars(scene, domePoint, R) {
         return c.track && c.track === state.track ? 1 : tracking ? 0.5 : 0.8;
       });
       cloud.setVisible(show ? null : annual ? zodiacKeys : new Set(), show);
-      art.setVisible((k) => show || (annual && CONSTELLATIONS[k].zodiac !== undefined));
+      // 画像の絵がある星座は画像で、ない星座・読みこめなかった星座は線画で出す
+      const wantArt = (k) => show || (annual && CONSTELLATIONS[k].zodiac !== undefined);
+      pics.setVisible(wantArt, artOn); // 絵を出すときに、はじめて読みこむ
+      art.setVisible((k) => wantArt(k) && !pics.ready(k));
     }
-    // 星座の絵：夜だけ。問題で「確かめる」を押すまでは出さない（答えのヒントになるので）
-    const artK = Math.max(0, Math.min(1, (nightK - 0.35) / 0.45));
-    art.group.visible = any && state.show.art && artK > 0 && !(state.problem && !state.revealed);
+    art.group.visible = pics.group.visible = artOn;
     art.setOpacity(artK);
+    pics.setOpacity(artK);
     // 昼は空が明るいので、ごくうすく（「星はあるが見えない」）
     cloud.points.visible = any;
     fig.mesh.visible = any && state.show.conLines;

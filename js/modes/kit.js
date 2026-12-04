@@ -1,5 +1,5 @@
 // モードを作るための小さな道具
-import { makeLabel, setText } from '../renderer.js?v=0.12.1';
+import { makeLabel, setText } from '../renderer.js?v=0.13.0';
 export { setText };
 
 // モードごとの「数値パネルの中身」などを登録する場所
