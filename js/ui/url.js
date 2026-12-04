@@ -1,16 +1,16 @@
 // URL と状態の同期。問題は #q=06-2 だけ（答えは入れない）。
 // 自由操作は #mode=diurnal&date=12-22&t=14:00&place=tokyo&face=S&track=orion
-import { state, setState, subscribe, PLACES, MODES, SHOW_KEYS } from '../state.js?v=0.10.2';
-import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.10.2';
-import { TRACKS } from '../data/stars.js?v=0.10.2';
-import { findProblem } from '../data/problems.js?v=0.10.2';
-import { openProblem } from './problem.js?v=0.10.2';
-import * as A from '../astro.js?v=0.10.2';
+import { state, setState, subscribe, PLACES, MODES, SHOW_KEYS } from '../state.js?v=0.11.1';
+import { Z_MIN, Z_MAX } from '../data/cosmos.js?v=0.11.1';
+import { TRACKS } from '../data/stars.js?v=0.11.1';
+import { findProblem } from '../data/problems.js?v=0.11.1';
+import { openProblem } from './problem.js?v=0.11.1';
+import * as A from '../astro.js?v=0.11.1';
 
-/** 「表示」メニューでオフにしたもの（URL の hide=…）。ぜんぶオンなら空 */
+/** 「表示」メニューで変えたとき、いま消えているもの（URL の hide=…）。標準のままなら書かない */
 function hidePart() {
-  const off = SHOW_KEYS.filter((k) => !state.show[k]);
-  return off.length ? '&hide=' + off.join(',') : '';
+  if (!Object.keys(state.showSet).length) return '';
+  return '&hide=' + SHOW_KEYS.filter((k) => !state.show[k]).join(',');
 }
 /** hide=… → 表示の設定（書いてなければ null） */
 function parseHide(params) {
@@ -33,7 +33,8 @@ export function buildHash() {
     'place=' + state.place,
     'face=' + state.facing,
   ];
-  if (state.humanView === 'dome') parts.push('view=dome'); // 標準（空を見上げる）のときは書かない
+  if (state.panes !== 'both') parts.push('view=' + state.panes); // 片方だけ出しているとき（view=god / view=human）
+  if (state.humanView === 'dome') parts.push('sky=dome'); // 標準（空を見上げる）のときは書かない
   if (state.showStars && TRACKS[state.track] && state.track !== 'none') parts.push('track=' + state.track);
   return '#' + parts.join('&') + extra + hidePart();
 }
@@ -73,8 +74,11 @@ export function parseHash(hash, nowT) {
   }
   if (PLACES[params.get('place')]) patch.place = params.get('place');
   if (['S', 'E', 'N', 'W'].includes(params.get('face'))) patch.facing = params.get('face');
-  if (params.get('view') === 'dome') patch.humanView = 'dome';
-  else if (params.get('view') === 'sky') patch.humanView = 'sky';
+  // view=god / view=human は「どの絵を出すか」。透明半球は sky=dome（前の版の view=dome も読める）
+  const view = params.get('view');
+  if (view === 'god' || view === 'human' || view === 'both') patch.panes = view;
+  if (view === 'dome' || params.get('sky') === 'dome') patch.humanView = 'dome';
+  else if (view === 'sky' || params.get('sky') === 'up') patch.humanView = 'sky';
   const track = params.get('track');
   if (track && TRACKS[track] && track !== 'none') {
     patch.track = track;

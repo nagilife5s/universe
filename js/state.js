@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.10.2';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.11.1';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -38,6 +38,35 @@ export const SHOW_KEYS = SHOW_ITEMS.map((i) => i.key);
 export const SHOW_ALL = Object.fromEntries(SHOW_KEYS.map((k) => [k, true]));
 /** 文字だけぜんぶ消した設定 */
 export const SHOW_NO_TEXT = Object.fromEntries(SHOW_ITEMS.map((i) => [i.key, !i.text]));
+// はじめは出さないもの（生徒の画面で、3D の絵をすっきり見せるため。「表示」メニューで出せる）
+const OFF_ALWAYS = ['numbers', 'starNames', 'zenith'];
+export const MODE_SHOW_OFF = {
+  diurnal: [...OFF_ALWAYS],
+  annual: [...OFF_ALWAYS, 'bands', 'dirs4', 'rays', 'altitude', 'sunPath'],
+  season: [...OFF_ALWAYS, 'bands', 'dirs4', 'conLines', 'conNames', 'art'],
+  moon: [...OFF_ALWAYS, 'dirs4', 'conLines', 'conNames', 'art', 'altitude', 'sunPath'],
+  venus: [...OFF_ALWAYS, 'dirs4', 'conLines', 'conNames', 'art', 'altitude', 'sunPath'],
+  scale: [...OFF_ALWAYS],
+};
+/** そのモードの標準の表示 */
+export function defaultShow(mode) {
+  const off = MODE_SHOW_OFF[mode] || OFF_ALWAYS;
+  return Object.fromEntries(SHOW_KEYS.map((k) => [k, !off.includes(k)]));
+}
+/** 標準に、利用者が自分で変えたもの（set）を重ねた、いまの表示 */
+export function effectiveShow(mode, set) {
+  const show = defaultShow(mode);
+  for (const k of SHOW_KEYS) if (set && typeof set[k] === 'boolean') show[k] = set[k];
+  return show;
+}
+/** 下の数値を出すか：自分で開いたとき、または問題で「確かめる」を押したあと */
+export function numbersOpen(st) {
+  return !!(st.show.numbers || (st.problem && st.revealed));
+}
+// どの絵を出すか：both 両方 ／ god 神目線だけ ／ human 人目線だけ
+export const PANES = ['both', 'god', 'human'];
+// モードの主役のスライダー（ふだん見えているのは、これ1本。ほかは「くわしい操作」の中）
+export const MAIN_SLIDER = { diurnal: 'time', annual: 'date', season: 'date', moon: 'moon', venus: 'venus' };
 export const NOTHING_HIDDEN = Object.fromEntries(HIDE_KEYS.map((k) => [k, false]));
 
 export const state = {
@@ -63,7 +92,10 @@ export const state = {
   timeLocked: false, // 問題で時刻を動かせない間 true
   hidden: { ...NOTHING_HIDDEN },
   big: false,
-  show: { ...SHOW_ALL }, // 「表示」メニュー（利用者の好み。問題を開いても消えない）
+  show: defaultShow('diurnal'), // いまの表示（モードの標準 ＋ showSet）。読むのはここ
+  showSet: {}, // 「表示」メニューで利用者が変えたものだけ（問題を開いても、モードを変えても消えない）
+  panes: 'both', // どの絵を出すか（PANES）
+  panesBack: null, // 問題を開く前の panes（問題の間は「両方」にするので、やめたときにもどす）
 };
 
 // 時刻が固定されている間は、どこから呼ばれてもこの3つは変えられない
@@ -88,6 +120,10 @@ export function setState(patch) {
     for (const k of LOCKED_KEYS) delete p[k];
   }
   Object.assign(state, p);
+  // 表示：show をまるごと渡されたら、それが利用者の設定。モードか設定が変わったら、いまの表示を作り直す
+  if ('show' in p) state.showSet = { ...p.show };
+  if ('show' in p || 'showSet' in p || 'mode' in p) state.show = effectiveShow(state.mode, state.showSet);
+  if (!PANES.includes(state.panes)) state.panes = 'both';
   if (state.T < 0 || state.T >= YEAR_DAYS) state.T = ((state.T % YEAR_DAYS) + YEAR_DAYS) % YEAR_DAYS;
   version++;
   for (const fn of listeners) fn(state, p);

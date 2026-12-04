@@ -1,20 +1,20 @@
-import { createStage } from './renderer.js?v=0.10.2';
-import { createGodView } from './views/god.js?v=0.10.2';
-import { createHumanView } from './views/human.js?v=0.10.2';
-import { state, setState, subscribe, getPlace, MODES, MODE_CAM } from './state.js?v=0.10.2';
-import { derive } from './derive.js?v=0.10.2';
-import { setupControls } from './ui/controls.js?v=0.10.2';
-import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.10.2';
-import { setupInset } from './ui/inset.js?v=0.10.2';
-import { registry } from './modes/kit.js?v=0.10.2';
-import { setupUrl, applyHash } from './ui/url.js?v=0.10.2';
-import { monthDayToDay } from './astro.js?v=0.10.2';
-import { createScaleView } from './views/scale.js?v=0.10.2';
-import { setupScaleUI } from './ui/scale-ui.js?v=0.10.2';
-import { createAnnualMode } from './modes/annual.js?v=0.10.2';
-import { createSeasonMode } from './modes/season.js?v=0.10.2';
-import { createMoonMode } from './modes/moon.js?v=0.10.2';
-import { createVenusMode } from './modes/venus.js?v=0.10.2';
+import { createStage } from './renderer.js?v=0.11.1';
+import { createGodView } from './views/god.js?v=0.11.1';
+import { createHumanView } from './views/human.js?v=0.11.1';
+import { state, setState, subscribe, getPlace, MODES, MODE_CAM } from './state.js?v=0.11.1';
+import { derive } from './derive.js?v=0.11.1';
+import { setupControls } from './ui/controls.js?v=0.11.1';
+import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.11.1';
+import { setupInset } from './ui/inset.js?v=0.11.1';
+import { registry } from './modes/kit.js?v=0.11.1';
+import { setupUrl, applyHash } from './ui/url.js?v=0.11.1';
+import { monthDayToDay } from './astro.js?v=0.11.1';
+import { createScaleView } from './views/scale.js?v=0.11.1';
+import { setupScaleUI } from './ui/scale-ui.js?v=0.11.1';
+import { createAnnualMode } from './modes/annual.js?v=0.11.1';
+import { createSeasonMode } from './modes/season.js?v=0.11.1';
+import { createMoonMode } from './modes/moon.js?v=0.11.1';
+import { createVenusMode } from './modes/venus.js?v=0.11.1';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;
@@ -35,11 +35,12 @@ function start() {
   if (!T3 || !T3.OrbitControls || !T3.CSS2DRenderer) return fatal('3Dの部品を読み込めませんでした');
   if (!webglOK()) return fatal('この端末では3D（WebGL）が使えません');
 
-  // 最初は今日の日付の正午。電子黒板のような大きい画面は「大きく」から始める
+  // 最初は今日の日付の正午。生徒の画面（Chromebook）を主に考えるので、「大きく」は自分で押したときだけ。
+  // スマホのようなせまい画面は、絵が小さくなりすぎるので、神目線だけから始める（上の「出す絵」で変えられる）
   const now = new Date();
   const feb29 = now.getMonth() === 1 && now.getDate() === 29;
   state.T = monthDayToDay(now.getMonth() + 1, feb29 ? 28 : now.getDate()) + 0.5;
-  state.big = window.innerWidth >= 1600;
+  if (window.innerWidth < 700) state.panes = 'god';
 
   const stage = createStage(document.getElementById('canvas'));
   const god = createGodView(stage, document.getElementById('god'));
@@ -53,7 +54,10 @@ function start() {
     venus: createVenusMode({ god, human, stage }),
   };
   // 人目線の下の「説明の枠」と、神目線の凡例・下の注意書きは、ここ1か所で書く（モードは中身を返すだけ）
-  const renderInset = setupInset(document.getElementById('inset'), document.getElementById('human'), stage.relayout);
+  const insetEl = document.getElementById('inset');
+  const godEl = document.getElementById('god');
+  const humanEl = document.getElementById('human');
+  const renderInset = setupInset(insetEl, humanEl, stage.relayout);
   const legendEl = document.getElementById('god-legend');
   const noteEl = document.getElementById('mode-note');
   let legendHtml = null;
@@ -68,6 +72,12 @@ function start() {
       if (state.mode === key && modes[key].syncUI) modes[key].syncUI();
     }
     const api = registry[state.mode];
+    // 説明の枠は人目線の中にある。神目線だけを出しているときは、神目線の右下へ移す
+    const insetHost = state.panes === 'god' ? godEl : humanEl;
+    if (insetEl.parentElement !== insetHost) {
+      insetHost.appendChild(insetEl);
+      stage.relayout();
+    }
     renderInset(state.mode, api, state, d);
     const legend = api && api.legend ? api.legend(state, d) : '';
     if (legend !== legendHtml) {

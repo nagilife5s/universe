@@ -1,7 +1,7 @@
 // 日付を変えたとき、地球が公転軌道の上をなめらかに動いて新しい位置へ行く演出
 // （日付のボタン・1か月もどす／進める。問題を開くとき・URL から開くときは、今までどおり一瞬）
-import { state, setState } from '../state.js?v=0.10.2';
-import { YEAR_DAYS } from '../astro.js?v=0.10.2';
+import { state, setState } from '../state.js?v=0.11.1';
+import { YEAR_DAYS } from '../astro.js?v=0.11.1';
 
 /**
  * 何日動かすか・何秒かけるか（計算だけ）。

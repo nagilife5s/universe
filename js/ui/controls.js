@@ -1,11 +1,11 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../state.js?v=0.10.2';
-import { derive } from '../derive.js?v=0.10.2';
-import { TRACKS } from '../data/stars.js?v=0.10.2';
-import * as A from '../astro.js?v=0.10.2';
-import { registry } from '../modes/kit.js?v=0.10.2';
-import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.10.2';
-import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.10.2';
+import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen } from '../state.js?v=0.11.1';
+import { derive } from '../derive.js?v=0.11.1';
+import { TRACKS } from '../data/stars.js?v=0.11.1';
+import * as A from '../astro.js?v=0.11.1';
+import { registry } from '../modes/kit.js?v=0.11.1';
+import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.11.1';
+import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.11.1';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
@@ -29,6 +29,62 @@ export function setupControls({ stage, god, human }) {
   const touched = () => document.body.classList.add('touched'); // はじめの一言を消す
   // どこかをさわったら消す（一言は日付のボタンの上に出るので、いつまでも残さない）
   document.addEventListener('pointerdown', touched, { once: true });
+
+  // ---- 主役のスライダー：モードごとに1本だけ下の行に出し、ほかは「くわしい操作」の中へ ----
+  const sliderParts = { time: $('g-time'), date: $('g-date'), moon: $('g-moon'), venus: $('g-venus') };
+  let mainKey = null;
+  function placeSliders() {
+    const key = MAIN_SLIDER[state.mode] || 'time';
+    if (key === mainKey) return;
+    mainKey = key;
+    for (const k in sliderParts) {
+      (k === key ? $('main-slot') : $('home-' + k)).appendChild(sliderParts[k]);
+      $('home-' + k).parentElement.classList.toggle('has-slider', k !== key); // スライダーが入っている枠は、横に広げる
+    }
+  }
+
+  // ---- 「くわしい操作」の引き出し・数値・どの絵を出すか ----
+  const drawer = $('drawer');
+  const openDrawer = (on) => {
+    drawer.hidden = !on;
+    document.body.classList.toggle('drawer-open', on);
+    $('btn-drawer').setAttribute('aria-expanded', String(on));
+    $('btn-drawer').classList.toggle('on', on);
+    $('btn-drawer').textContent = on ? 'くわしい操作 ▼' : 'くわしい操作 ▲';
+    if (!on) openMenu(false);
+    stage.relayout();
+  };
+  $('btn-drawer').addEventListener('click', () => openDrawer(drawer.hidden));
+  $('drawer-close').addEventListener('click', () => openDrawer(false));
+  $('btn-numbers').addEventListener('click', () => setShow({ numbers: !numbersOpen(state) }));
+  const paneButtons = all('[data-panes]');
+  for (const b of paneButtons) b.addEventListener('click', () => setState({ panes: b.dataset.panes }));
+  let lastPanes = null;
+  let lastNumbers = null;
+  function syncLayout() {
+    if (state.panes !== lastPanes) {
+      lastPanes = state.panes;
+      for (const k of ['both', 'god', 'human']) document.body.classList.toggle('panes-' + k, state.panes === k);
+      for (const b of paneButtons) {
+        b.classList.toggle('on', b.dataset.panes === state.panes);
+        b.setAttribute('aria-pressed', String(b.dataset.panes === state.panes));
+      }
+      stage.relayout();
+    }
+    const open = numbersOpen(state);
+    if (open !== lastNumbers) {
+      lastNumbers = open;
+      document.body.classList.toggle('numbers-open', open);
+      $('btn-numbers').classList.toggle('on', open);
+      $('btn-numbers').setAttribute('aria-expanded', String(open));
+      $('btn-numbers').textContent = open ? '数値 ▼' : '数値 ▲';
+      stage.relayout();
+    }
+    // 問題で時刻が固定されている間は、月・金星のスライダーも動かせない
+    for (const k of ['moon', 'venus']) {
+      if (sliderParts[k].inert !== state.timeLocked) sliderParts[k].inert = state.timeLocked;
+    }
+  }
 
   // ---- 時刻 ----
   const day = () => Math.floor(state.T);
@@ -168,7 +224,10 @@ export function setupControls({ stage, god, human }) {
   });
 
   // ---- 星座の絵・「表示」メニュー（状態は state.show の1つだけ） ----
-  const setShow = (patch) => setState({ show: { ...state.show, ...patch } });
+  //   showSet には、利用者が自分で変えたものだけを入れる（ほかは、モードごとの標準のまま）
+  function setShow(patch) {
+    setState({ showSet: { ...state.showSet, ...patch } });
+  }
   $('btn-art').addEventListener('click', () => setShow({ art: !state.show.art }));
   const menu = $('show-menu');
   const boxes = {};
@@ -181,15 +240,16 @@ export function setupControls({ stage, god, human }) {
     menu.querySelector('[data-group="' + item.group + '"]').appendChild(label);
     boxes[item.key] = box;
   }
-  const openMenu = (on) => {
+  function openMenu(on) {
     menu.hidden = !on;
     $('btn-show').setAttribute('aria-expanded', String(on));
     $('btn-show').classList.toggle('on', on);
-  };
+  }
   $('btn-show').addEventListener('click', () => openMenu(menu.hidden));
   $('show-close').addEventListener('click', () => openMenu(false));
   $('show-all').addEventListener('click', () => setState({ show: { ...SHOW_ALL } }));
   $('show-notext').addEventListener('click', () => setState({ show: { ...SHOW_NO_TEXT } }));
+  $('show-default').addEventListener('click', () => setState({ showSet: {} }));
   let showKey = '';
   function syncShow() {
     const key = SHOW_KEYS.map((k) => (state.show[k] ? 1 : 0)).join('');
@@ -199,7 +259,7 @@ export function setupControls({ stage, god, human }) {
       boxes[k].checked = state.show[k];
       document.body.classList.toggle('off-' + k, !state.show[k]); // 札は CSS で消す（app.css の「表示メニュー」）
     }
-    $('btn-show').classList.toggle('some-off', key.includes('0'));
+    $('btn-show').classList.toggle('some-off', Object.keys(state.showSet).length > 0);
     stage.relayout();
   }
 
@@ -306,6 +366,8 @@ export function setupControls({ stage, god, human }) {
   }
 
   function render() {
+    placeSliders();
+    syncLayout();
     const d = derive();
     set('clock-date', d.clock.month + '月' + d.clock.date + '日');
     set('clock-time', hm(d.clock.hours));

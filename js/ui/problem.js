@@ -1,10 +1,10 @@
 // 問題モード：問題を選ぶ → 状況をセット → 予想 → 「予想したら確かめる」で表示
-import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.10.2';
-import { PROBLEMS, findProblem } from '../data/problems.js?v=0.10.2';
-import { getTracked } from '../derive.js?v=0.10.2';
-import * as A from '../astro.js?v=0.10.2';
+import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.11.1';
+import { PROBLEMS, findProblem } from '../data/problems.js?v=0.11.1';
+import { getTracked } from '../derive.js?v=0.11.1';
+import * as A from '../astro.js?v=0.11.1';
 
-import { setText } from '../renderer-text.js?v=0.10.2';
+import { setText } from '../renderer-text.js?v=0.11.1';
 
 const $ = (id) => document.getElementById(id);
 
@@ -23,6 +23,13 @@ export function stepLabel(step) {
 export function stepTarget(T, step) {
   if (typeof step === 'object') return step.months ? A.addMonths(T, step.months) : T + step.days;
   return T + step / 24;
+}
+
+/** 「予想したら確かめる」を押したときに変えるもの */
+export function revealPatch(panes) {
+  const patch = { revealed: true, timeLocked: false, hidden: { ...NOTHING_HIDDEN } };
+  if (panes === 'god') patch.panes = 'both';
+  return patch;
 }
 
 /** 問題を開く */
@@ -47,6 +54,8 @@ export function openProblem(id, god) {
     T, place: p.place, facing: p.facing, playing: false, showStars, track, marker, ghost,
     mode: p.mode || 'diurnal', eclipse: false, ...(p.set || {}),
     problem: p.id, revealed: false, timeLocked: p.time === 'fixed', hidden,
+    // 問題は2つの絵を見くらべて考えるので、開いたら「両方」にする（やめたら、もとの表示にもどす）
+    panes: 'both', panesBack: state.panesBack || state.panes,
   });
   if (god && p.cam) god.jump(p.cam, false);
   return true;
@@ -58,6 +67,7 @@ export function closeProblem() {
   setState({
     problem: null, revealed: false, timeLocked: false, hidden: { ...NOTHING_HIDDEN },
     marker: null, ghost: null, track: state.track === 'marker' ? 'none' : state.track, showStars: true,
+    panes: state.panesBack || state.panes, panesBack: null,
   });
 }
 
@@ -78,7 +88,8 @@ export function setupProblems({ god, stage }) {
     else if (state.problem) closeProblem();
   });
 
-  const reveal = () => setState({ revealed: true, timeLocked: false, hidden: { ...NOTHING_HIDDEN } });
+  // 答えは人目線に出るので、人目線を出していなければ「両方」にもどす
+  const reveal = () => setState(revealPatch(state.panes));
   $('btn-reveal').addEventListener('click', reveal);
   $('btn-reveal-cover').addEventListener('click', reveal);
   $('btn-quit').addEventListener('click', () => {
@@ -120,7 +131,7 @@ export function setupProblems({ god, stage }) {
   });
 
   const cover = $('cover');
-  const humanTools = [...document.querySelectorAll('#human .view-tools, #human .view-buttons')];
+  const humanTools = [...document.querySelectorAll('#human-tools, #star-tools')];
   const modeRows = [...document.querySelectorAll('.mode-row')];
   function render() {
     const p = findProblem(state.problem);
@@ -141,7 +152,8 @@ export function setupProblems({ god, stage }) {
     setText($('problem-id'), '問題 ' + p.id);
     setText($('problem-text'), state.revealed ? p.answer : p.text);
     $('problem-text').classList.toggle('answer', state.revealed);
-    $('btn-reveal').hidden = state.revealed || covered; // かくれている間は、覆いの上のボタンを使う
+    // かくれている間は、覆いの上のボタンを使う（神目線だけを出していて覆いが見えないときは、こちらを出す）
+    $('btn-reveal').hidden = state.revealed || (covered && state.panes !== 'god');
     const step = $('btn-step');
     step.hidden = !(state.revealed && p.step);
     if (p.step) setText(step, stepLabel(p.step));
