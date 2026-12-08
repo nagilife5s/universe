@@ -1,10 +1,10 @@
 // 問題モード：問題を選ぶ → 状況をセット → 予想 → 「予想したら確かめる」で表示
-import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.15.0';
-import { PROBLEMS, findProblem } from '../data/problems.js?v=0.15.0';
-import { getTracked } from '../derive.js?v=0.15.0';
-import * as A from '../astro.js?v=0.15.0';
+import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.15.1';
+import { PROBLEMS, findProblem } from '../data/problems.js?v=0.15.1';
+import { getTracked } from '../derive.js?v=0.15.1';
+import * as A from '../astro.js?v=0.15.1';
 
-import { setText } from '../renderer-text.js?v=0.15.0';
+import { setText } from '../renderer-text.js?v=0.15.1';
 
 const $ = (id) => document.getElementById(id);
 

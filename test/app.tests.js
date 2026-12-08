@@ -1,24 +1,24 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.15.0';
-import { PROBLEMS } from '../js/data/problems.js?v=0.15.0';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.15.0';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.15.0';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.15.0';
-import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.15.0';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.15.0';
-import { derive, getTracked } from '../js/derive.js?v=0.15.0';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.15.0';
-import * as A from '../js/astro.js?v=0.15.0';
-import * as C from '../js/data/cosmos.js?v=0.15.0';
-import { insetPlan } from '../js/ui/inset.js?v=0.15.0';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.15.0';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.15.0';
-import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.15.0';
-import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.15.0';
-import * as L from '../js/views/look.js?v=0.15.0';
-import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.15.0';
-import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.15.0';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.15.0';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.15.1';
+import { PROBLEMS } from '../js/data/problems.js?v=0.15.1';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.15.1';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.15.1';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.15.1';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.15.1';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.15.1';
+import { derive, getTracked } from '../js/derive.js?v=0.15.1';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.15.1';
+import * as A from '../js/astro.js?v=0.15.1';
+import * as C from '../js/data/cosmos.js?v=0.15.1';
+import { insetPlan } from '../js/ui/inset.js?v=0.15.1';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.15.1';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.15.1';
+import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.15.1';
+import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.15.1';
+import * as L from '../js/views/look.js?v=0.15.1';
+import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.15.1';
+import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.15.1';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.15.1';
 
 export function runAppTests() {
   const results = [];

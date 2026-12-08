@@ -1,7 +1,7 @@
-import { runTests } from './astro.tests.js?v=0.15.0';
-import { runAppTests } from './app.tests.js?v=0.15.0';
+import { runTests } from './astro.tests.js?v=0.15.1';
+import { runAppTests } from './app.tests.js?v=0.15.1';
 import { existsSync, statSync } from 'node:fs';
-import { ART_IMAGES, artImageUrl } from '../js/data/art-images.js?v=0.15.0';
+import { ART_IMAGES, artImageUrl } from '../js/data/art-images.js?v=0.15.1';
 const results = [...runTests(), ...runAppTests()];
 // 星座の絵の画像：定義した星座のファイルが、同梱されているか（ブラウザのテストでは見られないので、ここで）
 {

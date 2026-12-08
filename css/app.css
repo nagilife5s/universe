@@ -551,3 +551,28 @@ body.big .view-title small { display: none; }
 
 /* 神目線だけを出している間は、人目線の操作をうすくして休ませる */
 body.no-human #drawer .human-only { opacity: 0.4; pointer-events: none; }
+
+/* ---------- かざして見る：スマホを横にしたとき ---------- */
+/* 高さが足りないので、星空を画面いっぱいにして、操作は1行だけを星空の上に重ねる
+   （ヘッダーは日時だけ残す。説明の枠は出さない。くわしい操作は、かざすのをやめてから。縦向き・パソコン・タブレットは変えない） */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.holding #header {
+    position: absolute; top: 5px; right: 8px; z-index: 6; min-height: 0; padding: 0;
+    background: none; border: 0; pointer-events: none;
+  }
+  body.holding #header > :not(#clock) { display: none; }
+  body.holding #clock { margin: 0; padding: 0 10px; background: rgba(8, 12, 40, 0.6); }
+  body.holding #clock-date { font-size: 13px; }
+  body.holding #clock-time { font-size: 17px; }
+  body.holding #bar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; padding: 4px 12px 6px;
+    background: linear-gradient(180deg, rgba(8, 12, 40, 0), rgba(8, 12, 40, 0.72) 45%); border-top: 0;
+  }
+  body.holding #drawer, body.holding #numbers-row, body.holding #main-step, body.holding #btn-drawer,
+  body.holding #btn-undo, body.holding #first-hint, body.holding #inset { display: none !important; }
+  body.holding #main-row { flex-wrap: nowrap; }
+  body.holding #main-slot { order: 0; flex: 1 1 auto; }
+  body.holding #bar .hint, body.holding #ticks, body.holding #date-ticks, body.holding .sticks { color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+  body.holding #facing-now { bottom: 78px !important; }
+  body.holding #hold-msg { top: 34px; }
+}
