@@ -1,14 +1,14 @@
 // 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つ：
 //   sky  … 空を見上げる（標準）。半球の中心にいる「あなた」の目の位置から空を見る
 //   dome … 透明半球で見る。教科書の透明半球の図のように、半球を外から見る
-import { makeLabel, setText } from '../renderer.js?v=0.15.1';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.15.1';
-import { skyMaterial } from '../objects/materials.js?v=0.15.1';
-import * as A from '../astro.js?v=0.15.1';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.15.1';
-import { createDomeStars } from '../objects/sky.js?v=0.15.1';
-import { state as appState, setState } from '../state.js?v=0.15.1';
-import * as L from './look.js?v=0.15.1';
+import { makeLabel, setText } from '../renderer.js?v=0.16.0';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.16.0';
+import { skyMaterial } from '../objects/materials.js?v=0.16.0';
+import * as A from '../astro.js?v=0.16.0';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.16.0';
+import { createDomeStars } from '../objects/sky.js?v=0.16.0';
+import { state as appState, setState } from '../state.js?v=0.16.0';
+import * as L from './look.js?v=0.16.0';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;

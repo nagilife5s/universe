@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""星座の絵（本人が ChatGPT で作った画像）を、アプリ用に小さくする。
+"""星座の絵（本人が ChatGPT で作った画像と、Codex が作った画像）を、アプリ用に小さくする。
 
 使い方（web/ の中で）:
     python3 tools/make_art_images.py

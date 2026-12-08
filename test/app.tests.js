@@ -1,24 +1,24 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.15.1';
-import { PROBLEMS } from '../js/data/problems.js?v=0.15.1';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.15.1';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.15.1';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.15.1';
-import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.15.1';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.15.1';
-import { derive, getTracked } from '../js/derive.js?v=0.15.1';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.15.1';
-import * as A from '../js/astro.js?v=0.15.1';
-import * as C from '../js/data/cosmos.js?v=0.15.1';
-import { insetPlan } from '../js/ui/inset.js?v=0.15.1';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.15.1';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.15.1';
-import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.15.1';
-import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.15.1';
-import * as L from '../js/views/look.js?v=0.15.1';
-import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.15.1';
-import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.15.1';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.15.1';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.16.0';
+import { PROBLEMS } from '../js/data/problems.js?v=0.16.0';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.16.0';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.16.0';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.16.0';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.16.0';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.16.0';
+import { derive, getTracked } from '../js/derive.js?v=0.16.0';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.16.0';
+import * as A from '../js/astro.js?v=0.16.0';
+import * as C from '../js/data/cosmos.js?v=0.16.0';
+import { insetPlan } from '../js/ui/inset.js?v=0.16.0';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.16.0';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.16.0';
+import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.16.0';
+import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.16.0';
+import * as L from '../js/views/look.js?v=0.16.0';
+import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.16.0';
+import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.16.0';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.16.0';
 
 export function runAppTests() {
   const results = [];
@@ -419,8 +419,8 @@ export function runAppTests() {
   {
     const keys = Object.keys(ART_IMAGES);
     const zodiac = Object.keys(CONSTELLATIONS).filter((k) => CONSTELLATIONS[k].zodiac !== undefined);
-    ok('絵の画像：黄道十二星座の12枚ぶんの定義がある（キーは星座のキーと同じ）', keys.length === 12 && zodiac.length === 12 && zodiac.every((k) => ART_IMAGES[k]) && keys.every((k) => CONSTELLATIONS[k]), keys.join(','));
-    ok('絵の画像：位置合わせの値（まん中の赤経・赤緯、縮尺）がそろっている', keys.every((k) => { const im = ART_IMAGES[k]; return im.ra0 >= 0 && im.ra0 < 360 && Math.abs(im.dec0) < 90 && im.pxPerTan > 300 && im.pxPerTan < 4000; }));
+    ok('絵の画像：29枚ぶんの定義がある（黄道十二星座の12枚と、追加の17枚。キーは星座のキーと同じ）', keys.length === 29 && zodiac.length === 12 && zodiac.every((k) => ART_IMAGES[k]) && keys.every((k) => CONSTELLATIONS[k]), keys.join(','));
+    ok('絵の画像：位置合わせの値（まん中の赤経・赤緯、縮尺）がそろっている', keys.every((k) => { const im = ART_IMAGES[k]; return im.ra0 >= 0 && im.ra0 < 360 && Math.abs(im.dec0) < 90 && im.pxPerTan > 300 && im.pxPerTan < 12000; }));
     ok('絵の画像：補正値（大きさ・回転・ずらし）は、書くなら数で、大きすぎない', keys.every((k) => { const im = ART_IMAGES[k]; return ['scale', 'rot', 'dx', 'dy'].every((f) => im[f] === undefined || Number.isFinite(im[f])) && (im.scale === undefined || (im.scale > 0.5 && im.scale < 2)) && Math.abs(im.dx || 0) < 300 && Math.abs(im.dy || 0) < 300; }));
     ok('絵の画像：画像のまん中は、星座のまん中の向き（星のまん中から5°以内）', keys.every((k) => {
       const v = artImageVec(k, 0.5, 0.5), c = constellationCenter(CONSTELLATIONS[k]).vec;
@@ -442,7 +442,8 @@ export function runAppTests() {
     }));
     const g = artImageGrid('leo', 8);
     ok('絵の画像：貼る面は格子（81点・128まいの三角形）。向きは長さ1', g.vecs.length === 81 && g.uvs.length === 81 && g.index.length === 128 * 3 && g.vecs.every((v) => Math.abs(Math.hypot(v[0], v[1], v[2]) - 1) < 1e-9) && g.uvs[0][0] === 0 && g.uvs[0][1] === 1);
-    ok('絵の画像：ファイルの場所は img/art/<キー>.webp。画像のない星座は線画のまま（定義がない）', artImageUrl('leo', '1.2.3') === 'img/art/leo.webp?v=1.2.3' && !ART_IMAGES.orion && !!ART.orion && keys.every((k) => ART[k]));
+    ok('絵の画像：ファイルの場所は img/art/<キー>.webp。線画のある星座は、ぜんぶ画像もある（線画は、読みこめないときの代わり）', artImageUrl('leo', '1.2.3') === 'img/art/leo.webp?v=1.2.3' && Object.keys(ART).every((k) => ART_IMAGES[k]) && !!ART.orion);
+    ok('絵の画像：線画のなかった星座（こと座・カシオペヤ座など11個）にも画像がある。大三角には絵がない', keys.filter((k) => !ART[k]).length === 11 && !!ART_IMAGES.lyra && !!ART_IMAGES.cassiopeia && !ART_IMAGES.winter && !ART_IMAGES.summer);
   }
 
   // --- 人目線の視野：横を基準にする ---

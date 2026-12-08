@@ -1,14 +1,14 @@
-// 星座の絵（画像）。本人が ChatGPT で作った絵を、空に貼る（2026-12-04）
+// 星座の絵（画像）。本人が ChatGPT で作った絵（黄道十二星座、2026-12-04）と、Codex が作った絵（17枚、2026-12-09）を、空に貼る
 //
 // ここに書いてある星座は、線画（art.js）の代わりに画像（img/art/<キー>.webp）を使う。
 // 書いていない星座・画像を読みこめなかった星座は、今までどおり線画になる。
 //
 // 画像は、星座のまん中（ra0・dec0）を中心にした心射図法（上が北・左が東）。もとの下絵は 1024×1024 で、
-// pxPerTan は「tan(まん中からの角度) 1 あたりのピクセル数」（星座の絵_依頼/下絵/下絵の位置合わせ.json の値）。
+// pxPerTan は「tan(まん中からの角度) 1 あたりのピクセル数」（星座の絵_依頼/下絵/下絵の位置合わせ.json と 下絵の位置合わせ_追加分.json の値）。
 // 生成の絵は星の並びと少しずれるので、星座ごとに補正できる（アプリの画面で星と線に重ねて見て決める）：
 //   scale … 大きさ（1 = 下絵どおり）   rot … 回す角度（度。反時計回りが＋）
 //   dx, dy … ずらす量（1024px の下絵でのピクセル。右・下が＋）
-import { eqVec } from './stars.js?v=0.15.1';
+import { eqVec } from './stars.js?v=0.16.0';
 
 export const ART_IMAGE_BASE = 1024; // 位置合わせの値は、この大きさの下絵でのピクセル
 export const ART_IMAGES = {
@@ -24,6 +24,24 @@ export const ART_IMAGES = {
   virgo: { ra0: 192.477, dec0: 0.326, pxPerTan: 1162.704 },
   libra: { ra0: 228.012, dec0: -16.408, pxPerTan: 1965.09 },
   scorpius: { ra0: 252.845, dec0: -33.913, pxPerTan: 1257.278 },
+  // ここから下の17枚は、Codex（画像生成）が作った絵（2026-12-09）。crux の値は 下絵の位置合わせ_追加分.json
+  orion: { ra0: 83.956, dec0: 0.299, pxPerTan: 1745.479 },
+  canismajor: { ra0: 104.104, dec0: -23.94, pxPerTan: 2169.212 },
+  canisminor: { ra0: 113.315, dec0: 6.757, pxPerTan: 11459.87 },
+  auriga: { ra0: 81.644, dec0: 39.131, pxPerTan: 1654.072 },
+  cygnus: { ra0: 302.386, dec0: 38.166, pxPerTan: 1766.92 },
+  lyra: { ra0: 282.306, dec0: 35.883, pxPerTan: 5546.991 },
+  aquila: { ra0: 294.337, dec0: 5.34, pxPerTan: 1696.307 },
+  pegasus: { ra0: 342.812, dec0: 20.189, pxPerTan: 853.165 },
+  andromeda: { ra0: 14.348, dec0: 35.646, pxPerTan: 1405.885 },
+  perseus: { ra0: 53.396, dec0: 44.129, pxPerTan: 1427.363 },
+  cassiopeia: { ra0: 14.847, dec0: 60.365, pxPerTan: 2739.278 },
+  dipper: { ra0: 185.988, dec0: 56.513, pxPerTan: 1279.663 },
+  ursaminor: { ra0: 236.446, dec0: 80.02, pxPerTan: 1628.699 },
+  bootes: { ra0: 218.821, dec0: 29.732, pxPerTan: 1571.656 },
+  coronaborealis: { ra0: 235.25, dec0: 27.762, pxPerTan: 4749.059 },
+  corvus: { ra0: 185.636, dec0: -20.037, pxPerTan: 5009.577 },
+  crux: { ra0: 187.535, dec0: -59.695, pxPerTan: 5158.996 },
 };
 
 /** 画像のファイルの場所（index.html から見て） */
