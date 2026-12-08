@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.16.0">
+<link rel="stylesheet" href="css/app.css?v=0.17.0">
 </head>
 <body>
 <header id="header">
@@ -131,23 +131,17 @@
       <div class="band" id="pg-when">
         <b class="pg-name when"><i>◷</i>いつ</b>
         <span class="group" id="when-time">
-          <span class="hint clk">時刻</span>
+          <span class="hint clk">時刻<i class="plays" data-plays="time">▶ 再生で進む</i></span>
           <span class="group" id="home-hour"></span>
           <span class="home" id="home-time"></span>
         </span>
         <span class="group" id="dates">
-          <span class="hint cal">日付</span>
+          <span class="hint cal">日付<i class="plays" data-plays="date">▶ 再生で進む</i></span>
           <button class="chip" data-date="3-21">春分</button>
           <button class="chip" data-date="6-21">夏至</button>
           <button class="chip" data-date="9-23">秋分</button>
           <button class="chip" data-date="12-22">冬至</button>
           <span class="home" id="home-date"></span>
-        </span>
-        <span class="group" id="speeds">
-          <span class="hint">再生の速さ</span>
-          <button class="chip" data-speed="10">ゆっくり</button>
-          <button class="chip on" data-speed="60">ふつう</button>
-          <button class="chip" data-speed="180">はやい</button>
         </span>
       </div>
       <div class="bands">
@@ -156,7 +150,7 @@
           <div class="pr" id="places"><span class="hint" id="place-now"></span></div>
         </div>
         <div class="band two" id="pg-look">
-          <b class="pg-name look v"><i>◉</i>どこを<br>見る</b>
+          <b class="pg-name look v"><i>◉</i>どこから<br>見る</b>
           <div class="rows">
             <div class="pr human-only" id="human-tools">
               <span class="hint human">人目線</span>
@@ -207,7 +201,7 @@
       </div>
       <div class="foot">
         <span>※ 授業用に、太陽は正午に南中するとしています　<span id="mode-note"></span></span>
-        <span id="version">v0.16.0</span>
+        <span id="version">v0.17.0</span>
       </div>
     </div>
   </div>
@@ -223,6 +217,11 @@
   <div class="row" id="main-row">
     <div class="group" id="transport">
       <button class="chip play" id="btn-play">▶ 再生</button>
+      <span class="group" id="speed-box" role="group" aria-label="再生の速さ">
+        <button class="chip sq" id="btn-slower" title="再生をおそくする" aria-label="再生をおそくする">−</button>
+        <span id="speed-now" aria-live="polite"><b id="play-what">時刻が進む</b><span id="speed-text">ふつう・1秒で1時間</span></span>
+        <button class="chip sq" id="btn-faster" title="再生をはやくする" aria-label="再生をはやくする">＋</button>
+      </span>
       <button class="chip" id="btn-undo" title="再生を始める前の状態にもどす" hidden>↺ 再生前にもどす</button>
       <div id="first-hint">まずは「▶ 再生」を押してみよう</div>
     </div>
@@ -253,7 +252,7 @@
   <!-- スライダーの部品。モードの主役の1本が上の main-slot に、時刻・日付の残りは「いつ」の中に入る（controls.js が動かす） -->
   <div id="slider-parts" hidden>
     <div class="group grow slide" id="g-time">
-      <span class="hint clk">時刻</span>
+      <span class="hint clk">時刻<i class="plays" data-plays="time">▶ 再生で進む</i></span>
       <div id="time-wrap">
         <input id="time" type="range" min="0" max="1435" step="5" aria-label="時刻">
         <div id="ticks"></div>
@@ -261,7 +260,7 @@
       </div>
     </div>
     <div class="group grow slide" id="g-date">
-      <span class="hint cal">日付</span>
+      <span class="hint cal">日付<i class="plays" data-plays="date">▶ 再生で進む</i></span>
       <div id="date-wrap">
         <input id="date" type="range" min="0" max="364" step="1" aria-label="日付（1月〜12月）">
         <div id="date-ticks"></div>
@@ -289,9 +288,9 @@
   <p id="fatal-detail"></p>
 </div>
 
-<script src="vendor/three.min.js?v=0.16.0"></script>
-<script src="vendor/OrbitControls.js?v=0.16.0"></script>
-<script src="vendor/CSS2DRenderer.js?v=0.16.0"></script>
-<script type="module" src="js/main.js?v=0.16.0"></script>
+<script src="vendor/three.min.js?v=0.17.0"></script>
+<script src="vendor/OrbitControls.js?v=0.17.0"></script>
+<script src="vendor/CSS2DRenderer.js?v=0.17.0"></script>
+<script type="module" src="js/main.js?v=0.17.0"></script>
 </body>
 </html>

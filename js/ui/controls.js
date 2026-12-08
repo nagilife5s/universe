@@ -1,11 +1,11 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen } from '../state.js?v=0.16.0';
-import { derive } from '../derive.js?v=0.16.0';
-import { TRACKS } from '../data/stars.js?v=0.16.0';
-import * as A from '../astro.js?v=0.16.0';
-import { registry } from '../modes/kit.js?v=0.16.0';
-import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.16.0';
-import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.16.0';
+import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen, SPEEDS, PLAY_WHAT, speedInfo, speedLevel } from '../state.js?v=0.17.0';
+import { derive } from '../derive.js?v=0.17.0';
+import { TRACKS } from '../data/stars.js?v=0.17.0';
+import * as A from '../astro.js?v=0.17.0';
+import { registry } from '../modes/kit.js?v=0.17.0';
+import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.17.0';
+import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.17.0';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
@@ -15,9 +15,12 @@ const hm = (hours) => {
 };
 const deg = (v) => v.toFixed(1) + '°';
 
+// 再生で1日ぶんに動く角度：月は太陽に対して約12.2°、金星は地球に対して約0.62°（地球を追いこしていく）
+const MOON_DEG_PER_DAY = 360 / 29.53;
+const VENUS_DEG_PER_DAY = 360 / 224.7 - 360 / 365.25;
+
 export function setupControls({ stage, god, human }) {
   const time = $('time');
-  const speedButtons = all('[data-speed]');
   const faceButtons = all('[data-face]');
   const dateButtons = all('[data-date]');
   const camButtons = all('[data-cam]');
@@ -119,22 +122,30 @@ export function setupControls({ stage, god, human }) {
         const m = state.mode;
         if (m === 'annual' || m === 'season') {
           // 日付を1日ずつ進める（時刻は同じまま）
-          days += (dt * state.speed) / 20;
+          days += dt * speedInfo(m, state.speed).rate;
           if (days >= 1) {
             setState({ T: state.T + Math.floor(days) });
             days -= Math.floor(days);
           }
         } else if (m === 'moon') {
-          setState({ moonPhase: (state.moonPhase + dt * state.speed * 0.5) % 360 });
+          setState({ moonPhase: (state.moonPhase + dt * speedInfo(m, state.speed).rate * MOON_DEG_PER_DAY) % 360 });
         } else if (m === 'venus') {
-          setState({ venusAngle: (state.venusAngle + dt * state.speed * 0.3) % 360 });
+          setState({ venusAngle: (state.venusAngle + dt * speedInfo(m, state.speed).rate * VENUS_DEG_PER_DAY) % 360 });
         } else {
-          setState({ T: state.T + (dt * state.speed) / 1440 });
+          setState({ T: state.T + (dt * speedInfo(m, state.speed).rate) / 1440 });
         }
       });
     }
   }
-  for (const b of speedButtons) b.addEventListener('click', () => setState({ speed: Number(b.dataset.speed) }));
+  // 速さは5段階。再生ボタンの横の −／＋ で変える
+  const stepSpeed = (dir) => {
+    touched();
+    const i = Math.max(0, Math.min(SPEEDS.length - 1, speedLevel(state.speed) + dir));
+    setState({ speed: SPEEDS[i] });
+  };
+  $('btn-slower').addEventListener('click', () => stepSpeed(-1));
+  $('btn-faster').addEventListener('click', () => stepSpeed(1));
+  let lastPlays = null;
 
   // ---- 再生前にもどす：再生を始める直前の状態を覚えておく ----
   let snapshot = null;
@@ -404,7 +415,21 @@ export function setupControls({ stage, god, human }) {
     const play = $('btn-play');
     set('btn-play', state.playing ? '⏸ 止める' : '▶ 再生');
     play.classList.toggle('on', state.playing);
-    for (const b of speedButtons) b.classList.toggle('on', Number(b.dataset.speed) === state.speed);
+    // 再生で進むもの・いまの速さ（言葉で）
+    const sp = speedInfo(state.mode, state.speed);
+    const what = PLAY_WHAT[state.mode] || PLAY_WHAT.diurnal;
+    set('play-what', what.text);
+    set('speed-text', sp.name + '・' + sp.words);
+    $('btn-slower').disabled = sp.level === 0;
+    $('btn-faster').disabled = sp.level === SPEEDS.length - 1;
+    const plays = (what.clock || 'none') + (state.playing ? '+' : '');
+    if (plays !== lastPlays) {
+      lastPlays = plays;
+      for (const k of ['time', 'date']) {
+        document.body.classList.toggle('plays-' + k, what.clock === k);
+        document.body.classList.toggle('adv-' + k, what.clock === k && state.playing);
+      }
+    }
     for (const b of faceButtons) b.classList.toggle('on', b.dataset.face === state.facing);
     for (const b of dateButtons) b.classList.toggle('on', b.dataset.date === d.clock.month + '-' + d.clock.date);
     for (const [key, b] of placeButtons) b.classList.toggle('on', key === state.place);

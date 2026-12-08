@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.16.0';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.17.0';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -133,4 +133,50 @@ export function setState(patch) {
 export function subscribe(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+// ---- 再生の速さ（5段階）。state.speed には SPEEDS の値を入れる ----
+export const SPEEDS = [10, 30, 60, 180, 480];
+export const SPEED_NAMES = ['とてもゆっくり', 'ゆっくり', 'ふつう', 'はやい', 'とてもはやい'];
+/** 再生で進むもの：モードごとに1つ。clock = 時計のどちらが進むか（進まないなら null） */
+export const PLAY_WHAT = {
+  diurnal: { text: '時刻が進む', clock: 'time' },
+  annual: { text: '日付が進む', clock: 'date' },
+  season: { text: '日付が進む', clock: 'date' },
+  moon: { text: '月が動く', clock: null },
+  venus: { text: '金星が動く', clock: null },
+  scale: { text: '', clock: null },
+};
+// 1秒に進む量。日周 = 分、年周・季節 = 日、月 = 日（月が約12°動くのが1日）、金星 = 日
+const RATES = {
+  diurnal: [10, 30, 60, 180, 480],
+  annual: [1, 2, 3, 10, 30],
+  season: [1, 2, 3, 10, 30],
+  moon: [0.5, 1, 2, 5, 10],
+  venus: [2, 5, 10, 30, 60],
+};
+const RATE_WORDS = {
+  diurnal: ['10分', '30分', '1時間', '3時間', '8時間'],
+  annual: ['1日', '2日', '3日', '10日', '1か月'],
+  season: ['1日', '2日', '3日', '10日', '1か月'],
+  moon: ['半日', '1日', '2日', '5日', '10日'],
+  venus: ['2日', '5日', '10日', '1か月', '2か月'],
+};
+export function speedLevel(speed) {
+  let best = 2;
+  let gap = Infinity;
+  SPEEDS.forEach((v, i) => {
+    if (Math.abs(v - speed) < gap) {
+      gap = Math.abs(v - speed);
+      best = i;
+    }
+  });
+  return best;
+}
+/** いまのモードで、1秒に進む量（数）と、その言い方 */
+export function speedInfo(mode, speed) {
+  const i = speedLevel(speed);
+  const r = RATES[mode] || RATES.diurnal;
+  const w = RATE_WORDS[mode] || RATE_WORDS.diurnal;
+  return { level: i, name: SPEED_NAMES[i], rate: r[i], words: '1秒で' + w[i] };
 }

@@ -1,24 +1,25 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.16.0';
-import { PROBLEMS } from '../js/data/problems.js?v=0.16.0';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.16.0';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.16.0';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.16.0';
-import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.16.0';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.16.0';
-import { derive, getTracked } from '../js/derive.js?v=0.16.0';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.16.0';
-import * as A from '../js/astro.js?v=0.16.0';
-import * as C from '../js/data/cosmos.js?v=0.16.0';
-import { insetPlan } from '../js/ui/inset.js?v=0.16.0';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.16.0';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.16.0';
-import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.16.0';
-import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.16.0';
-import * as L from '../js/views/look.js?v=0.16.0';
-import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.16.0';
-import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.16.0';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.16.0';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.17.0';
+import { PROBLEMS } from '../js/data/problems.js?v=0.17.0';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.17.0';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.17.0';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.17.0';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.17.0';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.17.0';
+import { derive, getTracked } from '../js/derive.js?v=0.17.0';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.17.0';
+import * as A from '../js/astro.js?v=0.17.0';
+import * as C from '../js/data/cosmos.js?v=0.17.0';
+import { insetPlan } from '../js/ui/inset.js?v=0.17.0';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.17.0';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.17.0';
+import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.17.0';
+import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.17.0';
+import * as L from '../js/views/look.js?v=0.17.0';
+import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.17.0';
+import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.17.0';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.17.0';
+import { SPEEDS, SPEED_NAMES, PLAY_WHAT, speedInfo, speedLevel } from '../js/state.js?v=0.17.0';
 
 export function runAppTests() {
   const results = [];
@@ -534,6 +535,15 @@ export function runAppTests() {
     closeProblem();
     ok('かざす：かざしている間に開いた問題をやめると、かざす前の「出す絵」', state.panes === 'god', state.panes);
     setState({ panes: 'both' });
+  }
+
+  // --- 再生の速さ（5段階）と、再生で進むもの（v0.17.0） ---
+  {
+    ok('速さ：5段階で、はじめは「ふつう」', SPEEDS.length === 5 && SPEED_NAMES.length === 5 && SPEED_NAMES[speedLevel(60)] === 'ふつう');
+    ok('速さ：どのモードも、段を上げるほど速い', ['diurnal', 'annual', 'season', 'moon', 'venus'].every((m) => SPEEDS.every((v, i) => i === 0 || speedInfo(m, v).rate > speedInfo(m, SPEEDS[i - 1]).rate)));
+    ok('速さ：いまの速さを言葉で言う（日周のふつう = 1秒で1時間、年周のふつう = 1秒で3日）', speedInfo('diurnal', 60).words === '1秒で1時間' && speedInfo('annual', 60).words === '1秒で3日' && speedInfo('diurnal', 60).rate === 60 && speedInfo('annual', 60).rate === 3);
+    ok('速さ：半端な値は、いちばん近い段にする', speedLevel(0) === 0 && speedLevel(9999) === 4 && speedLevel(50) === 2);
+    ok('再生で進むもの：モードごとに1つ（日周 = 時刻、年周・季節 = 日付、月・金星は時計が進まない）', MODES.every((m) => PLAY_WHAT[m]) && PLAY_WHAT.diurnal.clock === 'time' && PLAY_WHAT.annual.clock === 'date' && PLAY_WHAT.season.clock === 'date' && PLAY_WHAT.moon.clock === null);
   }
 
   return results;

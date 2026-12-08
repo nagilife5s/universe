@@ -1,10 +1,10 @@
 // 金星のモード：内惑星の見え方。位置によって、形と大きさ、見える時間と方角が変わる
-import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.16.0';
-import { plainTexture, glowTexture } from '../objects/textures.js?v=0.16.0';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.16.0';
-import { ORBIT_R, DOME_R } from '../constants.js?v=0.16.0';
-import { state, setState, getPlace } from '../state.js?v=0.16.0';
-import * as A from '../astro.js?v=0.16.0';
+import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.17.0';
+import { plainTexture, glowTexture } from '../objects/textures.js?v=0.17.0';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.17.0';
+import { ORBIT_R, DOME_R } from '../constants.js?v=0.17.0';
+import { state, setState, getPlace } from '../state.js?v=0.17.0';
+import * as A from '../astro.js?v=0.17.0';
 
 const THREE = window.THREE;
 const VENUS_R = ORBIT_R * A.VENUS_A;
