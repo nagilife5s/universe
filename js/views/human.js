@@ -1,14 +1,14 @@
 // 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つ：
 //   sky  … 空を見上げる（標準）。半球の中心にいる「あなた」の目の位置から空を見る
 //   dome … 透明半球で見る。教科書の透明半球の図のように、半球を外から見る
-import { makeLabel, setText } from '../renderer.js?v=0.14.1';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.14.1';
-import { skyMaterial } from '../objects/materials.js?v=0.14.1';
-import * as A from '../astro.js?v=0.14.1';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.14.1';
-import { createDomeStars } from '../objects/sky.js?v=0.14.1';
-import { state as appState, setState } from '../state.js?v=0.14.1';
-import * as L from './look.js?v=0.14.1';
+import { makeLabel, setText } from '../renderer.js?v=0.15.0';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.15.0';
+import { skyMaterial } from '../objects/materials.js?v=0.15.0';
+import * as A from '../astro.js?v=0.15.0';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.15.0';
+import { createDomeStars } from '../objects/sky.js?v=0.15.0';
+import { state as appState, setState } from '../state.js?v=0.15.0';
+import * as L from './look.js?v=0.15.0';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -216,11 +216,20 @@ export function createHumanView(stage, el) {
   let vfov = L.SKY_FOV; // そのときの上下の視野（枠のたて横の比で決まる）
   const homePitch = () => L.pitchHome(vfov);
   let fit = 1; // 外から見るときの半球の大きさ（1 = 画面いっぱい）。見出しや説明の枠をよける分だけ小さくする
+  // 「かざして見る」の間は、端末の向きが見る向き。before = かざす前の向き、zero = はじめに向いていた方（南にする）
+  let held = null; // {before, zero, q}
+  function syncHeld() {
+    if (!held || !held.q) return;
+    const look = L.quatLook(held.q);
+    yaw = look.yaw;
+    pitch = look.pitch;
+  }
   function placeCamera() {
     if (inside) {
       camera.position.set(0, EYE_H, 0);
       camera.rotation.order = 'YXZ';
-      camera.rotation.set(pitch * RAD, yaw * RAD, 0);
+      if (held && held.q) camera.quaternion.set(...held.q);
+      else camera.rotation.set(pitch * RAD, yaw * RAD, 0);
     } else {
       // 透かしているときは、下の半分も入るように、少し引いて、まん中を下げる
       const c = L.domeCamera(yaw, tilt, (138.6 / fit / zoom) * (under ? 1.6 : 1));
@@ -243,7 +252,7 @@ export function createHumanView(stage, el) {
       vfov = L.skyFov(rect.w / rect.h, hfov).v;
       view.baseFov = vfov;
       view.minAspect = 0;
-      if (atHome && !turning) pitch = homePitch(); // 「正面」のままなら、地平線が同じ高さに見えるように合わせる
+      if (atHome && !turning && !held) pitch = homePitch(); // 「正面」のままなら、地平線が同じ高さに見えるように合わせる
     }
     const box = el.getBoundingClientRect();
     const top = titleEl ? Math.max(0, titleEl.getBoundingClientRect().bottom - box.top) : 0;
@@ -285,6 +294,7 @@ export function createHumanView(stage, el) {
   function turnTo(toYaw, toPitch, animate = true, toTilt = tilt, toZoom = zoom) {
     if (turning) turning();
     turning = null;
+    if (held) return; // かざしている間は、端末の向きだけで決まる
     if (!animate) {
       yaw = toYaw;
       pitch = toPitch;
@@ -326,6 +336,37 @@ export function createHumanView(stage, el) {
     else turnTo(L.FACING_ANGLE[appState.facing], pitch, true, L.TILT_HOME, 1);
   }
 
+  // ---------- かざして見る（ボタンとセンサーは ui/hold.js） ----------
+  function setHold(on) {
+    if (on === !!held) return;
+    if (on) {
+      if (turning) turning();
+      turning = null;
+      held = { before: { yaw, pitch, tilt, zoom, hfov, scene: lastScene, facing: appState.facing }, zero: null, q: null };
+      return;
+    }
+    const b = held.before;
+    held = null;
+    // かざしている間にモードや向く方角が変わっていたら、その標準の向きにする
+    const same = b.scene === lastScene && b.facing === appState.facing;
+    yaw = same ? b.yaw : L.FACING_ANGLE[appState.facing];
+    pitch = same ? b.pitch : homePitch();
+    tilt = same ? b.tilt : L.TILT_HOME;
+    zoom = same ? b.zoom : 1;
+    hfov = same ? b.hfov : L.SKY_HFOV;
+    stage.relayout();
+    placeCamera();
+  }
+  /** センサーの値（度）と画面の回転（度）を受けとる */
+  function holdOrient(alpha, beta, gamma, screenAngle) {
+    if (!held) return;
+    const q = L.deviceQuat(alpha, beta, gamma, screenAngle);
+    if (held.zero === null) held.zero = L.quatLook(q).yaw;
+    held.q = L.turnQuat(q, -held.zero);
+    syncHeld();
+    placeCamera();
+  }
+
   // ---------- ドラッグで見回す（空を見上げるとき）／半球を回す（透明半球で見るとき） ----------
   const touches = new Map(); // 2本指でつまんで、大きさを変える（透明半球のとき）
   let pinch = 0;
@@ -360,7 +401,7 @@ export function createHumanView(stage, el) {
       placeCamera();
       return;
     }
-    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag || e.pointerId !== drag.id || held) return; // かざしている間は、ドラッグで向きを変えない
     if (inside) {
       const perPx = camera.fov / Math.max(1, view.rect.h); // 1px あたりの角度
       yaw = A.norm180(yaw + (e.clientX - drag.x) * perPx); // 右へ引くと、空が右へ動く（左を見る）
@@ -379,6 +420,7 @@ export function createHumanView(stage, el) {
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
     el.classList.remove('dragging');
+    if (held) return;
     // いちばん近い方角を「向いている方角」にする（ボタンの表示を合わせる。カメラは動かさない）
     const key = L.nearestFacing(yaw);
     if (key !== appState.facing) {
@@ -408,7 +450,7 @@ export function createHumanView(stage, el) {
   let hintKey = '';
   if (hintEl) {
     hintEl.addEventListener('click', () => {
-      if (!target) return;
+      if (!target || held) return;
       // 見えている所のまん中に来るように向く
       turnTo(L.yawFor(target.az), L.clampPitch(target.alt + seenOffset, under));
     });
@@ -417,7 +459,7 @@ export function createHumanView(stage, el) {
   view.beforeRender = () => {
     if (autoLook && !turning) { // 向きを変えている途中なら、終わってから
       autoLook = false;
-      if (inside && target) {
+      if (inside && target && !held) {
         const to = L.pitchToShow(pitch, target.alt, seenOffset, seenFov);
         if (to !== pitch) {
           pitch = to;
@@ -620,6 +662,11 @@ export function createHumanView(stage, el) {
     target = null;
     if (d.tracked && d.body.alt > 0) target = { name: state.track === 'marker' && state.marker ? state.marker.name : d.tracked.name, az: d.body.az, alt: d.body.alt };
     else if (sunMode && !d.tracked && (p.alt > 0 || below)) target = { name: '太陽', az: p.az, alt: p.alt };
+    // かざしている間は、上で向きを書きかえても、端末の向きにもどす
+    if (held && held.q) {
+      syncHeld();
+      placeCamera();
+    }
   }
 
   /** 日食で空と地面を暗くする（0 = ふつう、1 = いちばん暗い）。update のたびに 0 にもどるので、月のモードが毎回入れる */
@@ -632,7 +679,7 @@ export function createHumanView(stage, el) {
   }
 
   const api = {
-    view, scene, update, domePoint, labelPoint, level, setDim, face,
+    view, scene, update, domePoint, labelPoint, level, setDim, face, setHold, holdOrient,
     /** いまの見方（確認用） */
     /** 確認用：その方位・高度を画面のまん中に見る */
     lookAt: (az, alt) => turnTo(L.yawFor(az), L.clampPitch(alt, under), false),

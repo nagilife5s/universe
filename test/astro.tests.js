@@ -1,5 +1,5 @@
 // 天文計算のテスト。Node（test/run.mjs）とブラウザ（test/astro.html）の両方で使う
-import * as A from '../js/astro.js?v=0.14.1';
+import * as A from '../js/astro.js?v=0.15.0';
 
 export function runTests() {
   const results = [];

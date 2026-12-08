@@ -1,23 +1,24 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.14.1';
-import { PROBLEMS } from '../js/data/problems.js?v=0.14.1';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.14.1';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.14.1';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.14.1';
-import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.14.1';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.14.1';
-import { derive, getTracked } from '../js/derive.js?v=0.14.1';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.14.1';
-import * as A from '../js/astro.js?v=0.14.1';
-import * as C from '../js/data/cosmos.js?v=0.14.1';
-import { insetPlan } from '../js/ui/inset.js?v=0.14.1';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.14.1';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.14.1';
-import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.14.1';
-import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.14.1';
-import * as L from '../js/views/look.js?v=0.14.1';
-import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.14.1';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.14.1';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.15.0';
+import { PROBLEMS } from '../js/data/problems.js?v=0.15.0';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.15.0';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.15.0';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.15.0';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.15.0';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.15.0';
+import { derive, getTracked } from '../js/derive.js?v=0.15.0';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.15.0';
+import * as A from '../js/astro.js?v=0.15.0';
+import * as C from '../js/data/cosmos.js?v=0.15.0';
+import { insetPlan } from '../js/ui/inset.js?v=0.15.0';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.15.0';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.15.0';
+import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.15.0';
+import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.15.0';
+import * as L from '../js/views/look.js?v=0.15.0';
+import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.15.0';
+import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.15.0';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.15.0';
 
 export function runAppTests() {
   const results = [];
@@ -488,6 +489,50 @@ export function runAppTests() {
     ok('半球：見下ろす角度は、地面の下へ回りこまない・真上をこえない', L.clampTilt(-30) === L.TILT_MIN && L.TILT_MIN > 0 && L.clampTilt(120) === L.TILT_MAX && L.TILT_MAX < 90);
     ok('半球：どの角度でも、カメラは地面より上', [L.TILT_MIN, 30, L.TILT_MAX].every((t) => L.domeCamera(123, t, 100).y > 0));
     ok('半球：大きさは 0.7〜2.2 倍まで', L.clampZoom(0.1) === L.ZOOM_MIN && L.clampZoom(9) === L.ZOOM_MAX && L.clampZoom(1) === 1);
+  }
+
+  // --- かざして見る ---
+  {
+    const near = (a, b) => Math.abs(A.norm180(a - b)) < 0.01;
+    const look = (al, be, ga, sc = 0) => L.quatLook(L.deviceQuat(al, be, ga, sc));
+    const S = look(0, 90, 0), E = look(90, 90, 0), W = look(-90, 90, 0), Z = look(0, 180, 0), D = look(0, 0, 0);
+    ok('かざす：立てて持つと地平線。左へ回すと東、右へ回すと西', near(S.yaw, 0) && near(S.pitch, 0) && near(E.yaw, 90) && near(E.pitch, 0) && near(W.yaw, -90), JSON.stringify([S, E, W]));
+    ok('かざす：上へ向けると天頂、下へ向けると足もと', near(Z.pitch, 90) && near(D.pitch, -90), JSON.stringify([Z, D]));
+    ok('かざす：45°上へ傾けると、高さ45°。方角は変わらない', near(look(0, 135, 0).pitch, 45) && near(look(0, 135, 0).yaw, 0));
+    ok('かざす：真上・真下を通っても、方角がひっくり返らない', [1, 45, 89.9, 90, 90.1, 135, 179.9, 180].every((b) => near(look(30, b, 0).yaw, 30)));
+    const flat = L.quatLook(L.deviceQuat(0, 0, -90, 90));
+    ok('かざす：画面を横にしても、同じ高さを見る', near(flat.pitch, 0), JSON.stringify(flat));
+    // 画面の上が空の側に残る（地平線が水平）：右はしの向きは、高さ0
+    const right = (q) => { const [x, y, z, w] = q; return 2 * (x * y + w * z); };
+    ok('かざす：縦でも横でも、地平線は水平', Math.abs(right(L.deviceQuat(0, 90, 0, 0))) < 1e-6 && Math.abs(right(L.deviceQuat(0, 0, -90, 90))) < 1e-6 && Math.abs(right(L.deviceQuat(0, 0, 90, -90))) < 1e-6);
+    for (const [al, be] of [[0, 90], [123, 90], [-77, 40], [200, 150]]) {
+      const q = L.deviceQuat(al, be, 5, 0);
+      const first = L.quatLook(L.turnQuat(q, -L.quatLook(q).yaw));
+      ok('かざす：押したときに向いていた方が南（alpha=' + al + '、beta=' + be + '）', near(first.yaw, 0) && near(first.pitch, L.quatLook(q).pitch), JSON.stringify(first));
+    }
+
+    const dev = (ua, maxTouchPoints = 5, coarse = true, hasEvent = true) => holdKind({ ua, maxTouchPoints, coarse, hasEvent });
+    ok('かざす：iPhone・iPad（Mac と名のる iPad も）はボタンを出す', dev('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)') === 'ios' && dev('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)') === 'ios' && dev('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)') === 'ios');
+    ok('かざす：Android はセンサーの値が届いたら出す', dev('Mozilla/5.0 (Linux; Android 10; K) Mobile') === 'sensor' && dev('Mozilla/5.0 (X11; Linux x86_64)') === 'sensor');
+    ok('かざす：Chromebook（指でさわれても）・Mac・Windows には出さない', dev('Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)') === null && dev('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0, false) === null && dev('Mozilla/5.0 (Windows NT 10.0; Win64; x64)') === null && dev('Mozilla/5.0 (X11; Linux x86_64)', 0, false) === null);
+    ok('かざす：センサーの仕組みがないブラウザには出さない', dev('Mozilla/5.0 (iPhone)', 5, true, false) === null);
+
+    const on = { mode: 'diurnal', panes: 'human', humanView: 'sky', hidden: { human: false }, panesBack: null };
+    ok('かざす：5つのモードの人目線で使える。宇宙の広さと、人目線をかくしている問題では使えない', ['diurnal', 'annual', 'season', 'moon', 'venus'].every((mode) => !holdEnds({ ...on, mode })) && holdBlocked({ ...on, mode: 'scale' }) && holdBlocked({ ...on, hidden: { human: true } }));
+    ok('かざす：「出す絵」や人目線の見方を変えたら終わる', holdEnds({ ...on, panes: 'both' }) && holdEnds({ ...on, humanView: 'dome' }));
+    const was = { panes: 'both', humanView: 'dome', panesBack: null };
+    ok('かざす：やめると、押す前の「出す絵」と見方にもどる', JSON.stringify(holdExitPatch(was, on)) === JSON.stringify({ panes: 'both', humanView: 'dome' }));
+    ok('かざす：自分で選び直した「出す絵」は、そのまま', !('panes' in holdExitPatch(was, { ...on, panes: 'god' })));
+    // かざしている間に問題を開いて、やめる
+    setState({ mode: 'diurnal', problem: null, panes: 'god', panesBack: null, humanView: 'sky' });
+    const before = { panes: state.panes, humanView: state.humanView, panesBack: state.panesBack };
+    setState({ panes: 'human' });
+    openProblem('04-1');
+    ok('かざす：問題を開くと終わる', holdEnds(state));
+    setState(holdExitPatch(before, state));
+    closeProblem();
+    ok('かざす：かざしている間に開いた問題をやめると、かざす前の「出す絵」', state.panes === 'god', state.panes);
+    setState({ panes: 'both' });
   }
 
   return results;

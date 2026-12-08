@@ -338,6 +338,15 @@ body.time-locked .mode-row { pointer-events: none; opacity: 0.45; }
 /* 人目線がかくれている・出していない間は、人目線の操作を休ませる */
 .human-only[inert] { opacity: 0.4; }
 body.panes-god #face-row { display: none; }
+/* かざして見る：傾きのセンサーがある端末だけに出る。かざしている間は、向きを選ぶ操作を休ませる */
+#btn-hold.on { background: linear-gradient(180deg, #49d9b1, #1fa884); color: #04241a; }
+body.holding #face-row { display: none; }
+body.holding #look-hint { pointer-events: none; }
+#hold-msg {
+  position: absolute; left: 50%; top: 44px; transform: translateX(-50%); z-index: 7; pointer-events: none;
+  width: max-content; max-width: calc(100% - 24px); text-align: center; font-size: calc(14px * var(--s)); font-weight: 700;
+  color: #fff; background: rgba(8, 12, 40, 0.9); border: 1.5px solid var(--human); border-radius: 12px; padding: 6px 14px;
+}
 #face-row .chip { min-width: calc(42px * var(--s)); padding-left: 4px; padding-right: 4px; }
 #face-row .chip.on, #tracks .chip.on { background: linear-gradient(180deg, #49d9b1, #1fa884); color: #04241a; }
 #main-step:not(:has(.chip)) { display: none; }

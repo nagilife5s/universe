@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.14.1">
+<link rel="stylesheet" href="css/app.css?v=0.15.0">
 </head>
 <body>
 <header id="header">
@@ -41,6 +41,7 @@
 
 <main id="stage">
   <canvas id="canvas"></canvas>
+  <div id="hold-msg" role="status" hidden></div>
   <section id="god" class="view" aria-label="神目線">
     <div class="view-title god"><b>神目線</b><small>宇宙から見る（地球が動く）</small></div>
     <div class="view-note">※ 大きさ・距離は実際と違います（星は、もっとずっと遠く）</div>
@@ -206,7 +207,7 @@
       </div>
       <div class="foot">
         <span>※ 授業用に、太陽は正午に南中するとしています　<span id="mode-note"></span></span>
-        <span id="version">v0.14.1</span>
+        <span id="version">v0.15.0</span>
       </div>
     </div>
   </div>
@@ -239,6 +240,7 @@
       </span>
     </div>
     <div id="main-slot"></div>
+    <button class="chip" id="btn-hold" aria-pressed="false" title="スマホやタブレットを空にかざして、向けた方の空を見る" hidden>かざして見る</button>
     <div class="group human-only" id="face-row" role="group" aria-label="人目線で向く方角">
       <span class="hint human">向く方角</span>
       <button class="chip" data-face="E">東</button>
@@ -287,9 +289,9 @@
   <p id="fatal-detail"></p>
 </div>
 
-<script src="vendor/three.min.js?v=0.14.1"></script>
-<script src="vendor/OrbitControls.js?v=0.14.1"></script>
-<script src="vendor/CSS2DRenderer.js?v=0.14.1"></script>
-<script type="module" src="js/main.js?v=0.14.1"></script>
+<script src="vendor/three.min.js?v=0.15.0"></script>
+<script src="vendor/OrbitControls.js?v=0.15.0"></script>
+<script src="vendor/CSS2DRenderer.js?v=0.15.0"></script>
+<script type="module" src="js/main.js?v=0.15.0"></script>
 </body>
 </html>

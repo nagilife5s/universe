@@ -4,7 +4,7 @@
 //   yaw   … 南を向いたときが 0°。左（東）へ回ると＋。カメラの回転と同じ
 //   pitch … 見上げる角度。0° = 地平線、90° = 天頂（真上）
 // 方位は 北=0°、東=90°、南=180°、西=270°
-import { norm180, norm360 } from '../astro.js?v=0.14.1';
+import { norm180, norm360 } from '../astro.js?v=0.15.0';
 
 export const FACING_ANGLE = { S: 0, E: 90, N: 180, W: -90 }; // 向くボタンの yaw
 export const PITCH_HOME = 30; // 「正面」の見上げる角度（地平線が画面の下のほうに来る）
@@ -116,4 +116,48 @@ export function pitchToShow(pitch, alt, seenOffset, seenFov, margin = 15) {
 /** その天体を画面のまん中あたりに入れる向き */
 export function lookAtTarget(az, alt) {
   return { yaw: yawFor(az), pitch: clampPitch(alt - 6) };
+}
+
+// ---------- かざして見る：端末の傾きのセンサー → 見る向き ----------
+// 向きは四元数 [x, y, z, w] で持つ（真上を向いても、くるっと回らないように）
+function quat(axis, deg) {
+  const h = (deg * Math.PI) / 360;
+  const s = Math.sin(h);
+  return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(h)];
+}
+function mul(a, b) {
+  return [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+}
+function turn(q, v) {
+  const r = mul(mul(q, [v[0], v[1], v[2], 0]), [-q[0], -q[1], -q[2], q[3]]);
+  return [r[0], r[1], r[2]];
+}
+const AX = [1, 0, 0], AY = [0, 1, 0], AZ = [0, 0, 1];
+/**
+ * deviceorientation の角度（度）と画面の回転（度）→ カメラの向き。
+ * 端末の背中が向いている方を見る。画面を横にしても、地平線は水平のまま
+ */
+export function deviceQuat(alpha, beta, gamma, screenAngle = 0) {
+  const device = mul(mul(quat(AY, alpha), quat(AX, beta)), quat(AZ, -gamma));
+  return mul(mul(device, quat(AX, -90)), quat(AZ, -screenAngle));
+}
+/** 向き → 正面の yaw と pitch。真上・真下に近いときの yaw は、画面の上下の向きから決める */
+export function quatLook(q) {
+  const f = turn(q, [0, 0, -1]);
+  const u = turn(q, AY);
+  const hx = f[0] - f[1] * u[0];
+  const hz = f[2] - f[1] * u[2];
+  return {
+    yaw: (Math.atan2(-hx, -hz) * 180) / Math.PI,
+    pitch: (Math.asin(Math.max(-1, Math.min(1, f[1]))) * 180) / Math.PI,
+  };
+}
+/** 左右にだけ回す（はじめに向いていた方を南にする） */
+export function turnQuat(q, yaw) {
+  return mul(quat(AY, yaw), q);
 }

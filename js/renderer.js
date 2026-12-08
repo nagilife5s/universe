@@ -145,4 +145,4 @@ export function makeLabel(text, className = '') {
   return new THREE.CSS2DObject(el);
 }
 
-export { setText } from './renderer-text.js?v=0.14.1';
+export { setText } from './renderer-text.js?v=0.15.0';

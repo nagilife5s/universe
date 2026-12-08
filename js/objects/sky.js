@@ -2,14 +2,14 @@
 //
 // 星はぜんぶ「赤道座標のままの球」に置き、その球ごと回す（星を1つずつ計算しないので軽い）。
 // 星は1つの Points、星座の線は1つの Mesh にまとめてある
-import { makeLabel, setText } from '../renderer.js?v=0.14.1';
-import { glowTexture } from './textures.js?v=0.14.1';
-import { STARS, CONSTELLATIONS, eqVec, starsOf, constellationCenter, faintStars } from '../data/stars.js?v=0.14.1';
-import { STAR_SPHERE_R } from '../constants.js?v=0.14.1';
-import { declutter } from './declutter.js?v=0.14.1';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, planeOf } from '../data/art.js?v=0.14.1';
-import { ART_IMAGES, artImageUrl, artImageGrid } from '../data/art-images.js?v=0.14.1';
-import * as A from '../astro.js?v=0.14.1';
+import { makeLabel, setText } from '../renderer.js?v=0.15.0';
+import { glowTexture } from './textures.js?v=0.15.0';
+import { STARS, CONSTELLATIONS, eqVec, starsOf, constellationCenter, faintStars } from '../data/stars.js?v=0.15.0';
+import { STAR_SPHERE_R } from '../constants.js?v=0.15.0';
+import { declutter } from './declutter.js?v=0.15.0';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, planeOf } from '../data/art.js?v=0.15.0';
+import { ART_IMAGES, artImageUrl, artImageGrid } from '../data/art-images.js?v=0.15.0';
+import * as A from '../astro.js?v=0.15.0';
 
 const THREE = window.THREE;
 const ORION_NAMES = ['betelgeuse', 'rigel']; // オリオン座を追うときは、昼でも名前を出す星
