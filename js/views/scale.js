@@ -3,12 +3,12 @@
 // しくみ：カメラは動かさず、画面の中心から端までの距離 R（km）を変える。
 //   z = log10(R)。ものは大きさの段（レイヤー）ごとにまとめ、「その段の単位 ÷ R」でちぢめて描く。
 //   小さすぎる段・大きすぎる段は消す。中心は、はじめは地球。太陽系が見える広さになると、太陽へ移る。
-import { makeLabel } from '../renderer.js?v=0.14.0';
-import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture, cloudTexture, milkyWayTexture, galaxyDiskTexture } from '../objects/textures.js?v=0.14.0';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.14.0';
-import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.14.0';
-import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.14.0';
-import * as A from '../astro.js?v=0.14.0';
+import { makeLabel } from '../renderer.js?v=0.14.1';
+import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture, cloudTexture, milkyWayTexture, galaxyDiskTexture } from '../objects/textures.js?v=0.14.1';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.14.1';
+import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.14.1';
+import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.14.1';
+import * as A from '../astro.js?v=0.14.1';
 
 const THREE = window.THREE;
 const VIEW_R = 85; // 画面の中心から上のはしまでが、3Dの中では約85（カメラの位置と視野で決まる）
@@ -440,6 +440,7 @@ void main() {
     backdrop.visible = z < 17.8;
     milkyWay.material.opacity = 0.85 * (1 - smooth(16.8, 17.8, z));
     milkyWay.visible = z < 17.8;
+    returnIfLeft(z);
     stage.requestRender();
   }
 
@@ -508,16 +509,41 @@ void main() {
   }
   const journey = { on: false, user: false, az0: 0, polar0: 0, dist: 0, z0: 0 };
   // ボタンで銀河系へ行くときの、カメラの回し方
-  const aim = { on: false, user: false, theta0: 0, phi0: 0, dist: 0 };
+  const aim = { on: false, user: false, theta0: 0, phi0: 0, dist: 0, phi: 0, theta: 0 };
+  // 銀河系の角度へ自動で回したあと、本人がまだドラッグしていない間は on。
+  // phi・theta は回す前の角度（銀河系の広さを離れたら、ここへもどす）
+  const auto = { on: false, phi: 0, theta: 0 };
+  let cancelReturn = null;
+  const inGalaxy = (z) => z >= GALAXY_Z[0] && z <= GALAXY_Z[1];
+  let lastZ = null;
+  function rememberHome() {
+    if (auto.on) return; // もう自動の角度なら、最初に覚えた角度のまま
+    sph.setFromVector3(camera.position);
+    Object.assign(auto, { phi: sph.phi, theta: sph.theta });
+  }
+  function stopReturn() {
+    if (cancelReturn) cancelReturn();
+    cancelReturn = null;
+  }
   controls.addEventListener('start', () => {
+    // 本人がドラッグしたら、その角度を尊重する（自動で回すのも、あとでもどすのもやめる）
     if (journey.on) journey.user = true;
     if (aim.on) aim.user = true;
+    auto.on = false;
+    stopReturn();
   });
   function startJourney(z) {
+    stopReturn();
     sph.setFromVector3(camera.position);
+    if (!auto.on) Object.assign(auto, { phi: sph.phi, theta: sph.theta }); // 旅を始めた角度を覚える
     Object.assign(journey, { on: true, user: false, az0: sph.theta, polar0: sph.phi, dist: sph.radius, z0: z });
   }
-  function endJourney() { journey.on = false; aim.on = false; }
+  function endJourney() {
+    // 旅が銀河系の広さで止まったら、その角度は「自動で回した角度」として、離れるときにもどす
+    if (journey.on) auto.on = !journey.user && lastZ !== null && inGalaxy(lastZ);
+    journey.on = false;
+    aim.on = false;
+  }
   function journeyCamera(z) {
     if (!journey.on || journey.user) return;
     const [a, p] = camKey(z);
@@ -532,23 +558,58 @@ void main() {
     theta = lerpAngle(theta, GAL_VIEW.theta, g);
     setCamera(journey.dist, polar, theta);
   }
-  /** ボタンで広さ z へ行くとき：銀河系なら、その角度へ回し始める（回すのは aimCamera）。ほかの広さでは角度を変えない */
+  /**
+   * ボタンで広さ z へ行くとき（回すのは aimCamera）。
+   * 銀河系なら、渦が見える角度へ回す。ほかの広さでは、銀河系で自動で回した角度だけを元へもどす
+   * （本人がドラッグした角度・はじめから自分で回した角度は変えない）
+   */
   function startAim(z) {
     aim.on = false;
-    if (z < GALAXY_Z[0] || z > GALAXY_Z[1]) return;
+    stopReturn();
+    let target;
+    if (inGalaxy(z)) {
+      rememberHome();
+      auto.on = true;
+      target = GAL_VIEW;
+    } else if (auto.on) {
+      auto.on = false;
+      target = auto;
+    } else return;
     sph.setFromVector3(camera.position);
-    Object.assign(aim, { on: true, user: false, theta0: sph.theta, phi0: sph.phi, dist: sph.radius });
+    Object.assign(aim, { on: true, user: false, theta0: sph.theta, phi0: sph.phi, dist: sph.radius, phi: target.phi, theta: target.theta });
   }
   /** e：移動の進み具合（0〜1） */
   function aimCamera(e) {
     if (!aim.on || aim.user) return;
-    setCamera(aim.dist, aim.phi0 + (GAL_VIEW.phi - aim.phi0) * e, lerpAngle(aim.theta0, GAL_VIEW.theta, e));
+    setCamera(aim.dist, aim.phi0 + (aim.phi - aim.phi0) * e, lerpAngle(aim.theta0, aim.theta, e));
     if (e >= 1) aim.on = false;
   }
   /** URL などで、はじめから銀河系の広さで開いたとき：すぐその角度にする */
   function aimNow(z) {
-    if (z < GALAXY_Z[0] || z > GALAXY_Z[1]) return;
+    if (!inGalaxy(z)) return;
+    rememberHome();
+    auto.on = true;
     setCamera(camera.position.length(), GAL_VIEW.phi, GAL_VIEW.theta);
+  }
+  /** スライダー・ホイールで銀河系の広さを離れたとき：自動で回した角度を、約1秒で元へもどす */
+  function returnIfLeft(z) {
+    lastZ = z;
+    if (!auto.on || aim.on || journey.on || cancelReturn) return;
+    if (z > 16.8 && z < 19.5) return;
+    auto.on = false;
+    sph.setFromVector3(camera.position);
+    const from = { phi: sph.phi, theta: sph.theta, dist: sph.radius };
+    const to = { phi: auto.phi, theta: auto.theta };
+    let t = 0;
+    cancelReturn = stage.animate((dt) => {
+      t = Math.min(1, t + dt / 1.0);
+      const e = t * t * (3 - 2 * t);
+      setCamera(from.dist, from.phi + (to.phi - from.phi) * e, lerpAngle(from.theta, to.theta, e));
+      if (t >= 1) {
+        cancelReturn = null;
+        return false;
+      }
+    });
   }
 
   return { view, update, controls, startJourney, endJourney, journeyCamera, startAim, aimCamera, aimNow };

@@ -1,6 +1,6 @@
 // 「宇宙の広さ」モードの操作パネル
-import { state, setState, subscribe } from '../state.js?v=0.14.0';
-import { Z_MIN, Z_MAX, STOPS, captionFor, formatDistance, formatLightTime } from '../data/cosmos.js?v=0.14.0';
+import { state, setState, subscribe } from '../state.js?v=0.14.1';
+import { Z_MIN, Z_MAX, STOPS, captionFor, formatDistance, formatLightTime } from '../data/cosmos.js?v=0.14.1';
 
 const $ = (id) => document.getElementById(id);
 const clampZ = (z) => Math.max(Z_MIN, Math.min(Z_MAX, z));
@@ -37,7 +37,7 @@ export function setupScaleUI({ stage, el, scale = null }) {
       setState({ z: from + (to - from) * e });
       if (scale) {
         if (steady) scale.journeyCamera(state.z); // 旅の間はカメラが回り込む
-        else scale.aimCamera(e); // 銀河系へ行くときは、渦が見える角度へ回す
+        else scale.aimCamera(e); // 銀河系へ行くときは渦が見える角度へ回し、離れるときは元へもどす
       }
       if (t >= 1) {
         cancel = null;
@@ -89,6 +89,7 @@ export function setupScaleUI({ stage, el, scale = null }) {
   $('btn-home').addEventListener('click', () => {
     setState({ zPlaying: false });
     flyTo(STOPS[0].z, 0.3);
+    if (scale) scale.startAim(STOPS[0].z); // 銀河系で自動で回した角度なら、元へもどす
   });
 
   let lastCaption = '';
