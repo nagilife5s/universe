@@ -27,6 +27,29 @@ export function labelSize(chars, s = 1) {
   return { w: (chars * 14 + 18) * s, h: 24 * s };
 }
 
+/**
+ * 神目線の札の優先（大きいほど残す）。className から決める。
+ * 9 = 必ず出す（地球の上の東西南北）、5 = 天体の名前、4 = あなた、3 = ふつうの札、2 = 時刻帯、1 = 小さい説明
+ */
+export function labelPrio(className) {
+  const c = ' ' + className + ' ';
+  if (c.includes(' dir4 ')) return 9;
+  if (c.includes(' body ')) return 5;
+  if (c.includes(' you ')) return 4;
+  if (c.includes(' band ')) return 2;
+  if (c.includes(' mini ')) return 1;
+  return 3;
+}
+
+/**
+ * 天体（半径 radius）の札を、天体のふちから px だけ外に置くときの、中心からの距離（3D の長さ）。
+ * 遠くから見るほど 1px が長くなるので、そのぶん外へ出す。
+ */
+export function pinOffset(radius, dist, fovDeg, viewH, px = 20) {
+  const perPx = (2 * dist * Math.tan((fovDeg * Math.PI) / 360)) / Math.max(1, viewH);
+  return radius + px * perPx;
+}
+
 let tmp = null;
 /** 3D の中の点 → 画面の px（見えない所なら null） */
 function toScreen(pos, camera, rect) {

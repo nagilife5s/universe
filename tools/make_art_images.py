@@ -18,6 +18,24 @@ SRC = os.path.join(HERE, '..', '..', '星座の絵_依頼', '受け取り')
 OUT = os.path.join(HERE, '..', 'img', 'art')
 SIZE = 512
 EDGE = 4  # はしから何ピクセルを透明にするか（小さくした後の大きさで）
+# 体のとちゅうで終わる絵を、なだらかに消す。{キー: (ここから消えはじめる x, ここで消える x)}（もとの 1024 の大きさで。右へ向かって消す）
+# おうし座は前半身だけの絵。もとの絵は後ろが 56px ほどで消え、まっすぐ切ったように見えるので、約4倍の幅でぼかす（v0.17.1）
+FADE_RIGHT = {'taurus': (600, 880)}
+
+
+def fade_right(im, x0, x1):
+    """x0 から x1 へ向かって、絵をなだらかに透明にする（x1 より右は透明）"""
+    w, h = im.size
+    k = w / 1024.0
+    a, b = x0 * k, x1 * k
+    px = im.load()
+    for x in range(int(a), w):
+        t = min(1.0, (x - a) / max(1.0, b - a))
+        keep = (1 - t) ** 1.6  # はじめは早く、終わりはゆっくり消える（霧にとけるように）
+        for y in range(h):
+            r, g, bl, al = px[x, y]
+            if al:
+                px[x, y] = (r, g, bl, int(al * keep))
 
 
 def main():
@@ -31,6 +49,8 @@ def main():
         if im.size[0] != im.size[1]:
             sys.exit(name + ' が正方形ではありません')
         im = im.resize((SIZE, SIZE), Image.LANCZOS)
+        if name[:-4] in FADE_RIGHT:
+            fade_right(im, *FADE_RIGHT[name[:-4]])
         px = im.load()
         for i in range(SIZE):
             for e in range(EDGE):

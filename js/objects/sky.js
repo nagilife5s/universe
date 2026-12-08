@@ -2,14 +2,14 @@
 //
 // 星はぜんぶ「赤道座標のままの球」に置き、その球ごと回す（星を1つずつ計算しないので軽い）。
 // 星は1つの Points、星座の線は1つの Mesh にまとめてある
-import { makeLabel, setText } from '../renderer.js?v=0.17.0';
-import { glowTexture } from './textures.js?v=0.17.0';
-import { STARS, CONSTELLATIONS, eqVec, starsOf, constellationCenter, faintStars } from '../data/stars.js?v=0.17.0';
-import { STAR_SPHERE_R } from '../constants.js?v=0.17.0';
-import { declutter } from './declutter.js?v=0.17.0';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, planeOf } from '../data/art.js?v=0.17.0';
-import { ART_IMAGES, artImageUrl, artImageGrid } from '../data/art-images.js?v=0.17.0';
-import * as A from '../astro.js?v=0.17.0';
+import { makeLabel, setText } from '../renderer.js?v=0.17.1';
+import { glowTexture } from './textures.js?v=0.17.1';
+import { STARS, CONSTELLATIONS, SMALL_STARS, eqVec, starsOf, constellationCenter, faintStars } from '../data/stars.js?v=0.17.1';
+import { STAR_SPHERE_R } from '../constants.js?v=0.17.1';
+import { declutter } from './declutter.js?v=0.17.1';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, planeOf } from '../data/art.js?v=0.17.1';
+import { ART_IMAGES, artImageUrl, artImageGrid } from '../data/art-images.js?v=0.17.1';
+import * as A from '../astro.js?v=0.17.1';
 
 const THREE = window.THREE;
 const ORION_NAMES = ['betelgeuse', 'rigel']; // オリオン座を追うときは、昼でも名前を出す星
@@ -67,7 +67,7 @@ function makeCloud(R, faint, clip) {
     const s = STARS[key];
     starAt(key, R).toArray(pos, i * 3);
     c.setHex(s.color).toArray(col, i * 3);
-    size[i] = pxOf(s.mag);
+    size[i] = SMALL_STARS.has(key) ? 3.2 : pxOf(s.mag); // うすくかく星座（こぐま座）の暗い星は小さく
     vis[i] = 1;
     index[key] = i;
   });
@@ -363,7 +363,7 @@ export function createSpaceStars(scene, radius = STAR_SPHERE_R) {
   const fig = makeLines(radius, false);
   fig.mat.uniforms.uWidth.value = radius * 0.0012;
   fig.mat.uniforms.uOp.value = 0.6;
-  fig.setVisible((key, c) => (c.thin ? 0.3 : 0.75));
+  fig.setVisible((key, c) => (c.thin ? 0.3 : c.faint ? 0.4 : 0.75));
   group.add(fig.mesh, cloud.points);
   const labels = [];
   for (const key in CONSTELLATIONS) {
@@ -582,6 +582,7 @@ export function createDomeStars(scene, domePoint, R) {
       fig.setVisible((k, c) => {
         if (!show) return annual && c.zodiac !== undefined ? 0.85 : 0;
         if (c.thin) return 0.32;
+        if (c.faint) return 0.38; // 暗い星の星座（こぐま座）は、線をうすく
         return c.track && c.track === state.track ? 1 : tracking ? 0.5 : 0.8;
       });
       cloud.setVisible(show ? null : annual ? zodiacKeys : new Set(), show);

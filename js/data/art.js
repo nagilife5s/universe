@@ -9,7 +9,7 @@
 //   band   … 太さのある帯（首・足・しっぽなど）[[x, y, 太さの半分], …]
 //   circle … 円 [x, y, 半径]
 //   line   … 線だけ [[x, y], …]
-import { STARS, CONSTELLATIONS, eqVec, constellationCenter } from './stars.js?v=0.17.0';
+import { STARS, CONSTELLATIONS, eqVec, constellationCenter } from './stars.js?v=0.17.1';
 
 export const ART = {
   // ---------- 黄道十二星座 ----------

@@ -136,6 +136,7 @@ for (const key in MORE) {
 //   zodiac … 黄道十二星座の番号（astro.js の ZODIAC と同じ。0 = いて座）
 //   far    … 神目線でも名前を出す
 //   thin   … 星座ではなく、星をむすんだ目じるし（うすい線）
+//   faint  … 暗い星の多い星座。線をうすく、4等より暗い星を小さくかく（北斗七星とまちがえないように。こぐま座）
 const chain = (...keys) => keys.slice(1).map((k, i) => [keys[i], k]);
 export const CONSTELLATIONS = {
   orion: {
@@ -145,10 +146,10 @@ export const CONSTELLATIONS = {
   },
   cassiopeia: { name: 'カシオペヤ座', key: 'navi', label: 'segin', track: 'cassiopeia', rank: 1, far: true, lines: chain('caph', 'schedar', 'navi', 'ruchbah', 'segin') },
   dipper: {
-    name: '北斗七星', key: 'megrez', label: 'dubhe', track: 'dipper', rank: 1, far: true,
+    name: '北斗七星（おおぐま座）', key: 'megrez', label: 'dubhe', track: 'dipper', rank: 1, far: true,
     lines: [...chain('dubhe', 'merak', 'phecda', 'megrez', 'dubhe'), ...chain('megrez', 'alioth', 'mizar', 'alkaid')],
   },
-  ursaminor: { name: 'こぐま座', key: 'kochab', rank: 2, lines: [...chain('polaris', 'yildun', 'epsumi', 'zetaumi', 'kochab', 'pherkad', 'etaumi', 'zetaumi')] },
+  ursaminor: { name: 'こぐま座', key: 'kochab', rank: 2, faint: true, lines: [...chain('polaris', 'yildun', 'epsumi', 'zetaumi', 'kochab', 'pherkad', 'etaumi', 'zetaumi')] },
   crux: { name: 'みなみじゅうじ座', key: 'acrux', label: 'gacrux', track: 'crux', rank: 2, far: true, lines: [['gacrux', 'acrux'], ['mimosa', 'deltacru']] },
   // --- 黄道十二星座 ---
   sagittarius: {
@@ -289,3 +290,8 @@ export function faintStars(nSky = 620, nBand = 520, nGlow = 130) {
   }
   return out;
 }
+
+/** うすくかく星座（faint）の中の、4等より暗い星。点を小さくする */
+export const SMALL_STARS = new Set(
+  Object.values(CONSTELLATIONS).filter((c) => c.faint).flatMap((c) => c.lines.flat()).filter((k) => STARS[k] && STARS[k].mag >= 4)
+);

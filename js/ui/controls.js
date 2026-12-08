@@ -1,11 +1,12 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen, SPEEDS, PLAY_WHAT, speedInfo, speedLevel } from '../state.js?v=0.17.0';
-import { derive } from '../derive.js?v=0.17.0';
-import { TRACKS } from '../data/stars.js?v=0.17.0';
-import * as A from '../astro.js?v=0.17.0';
-import { registry } from '../modes/kit.js?v=0.17.0';
-import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.17.0';
-import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.17.0';
+import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen, SPEEDS, PLAY_WHAT, speedInfo, speedLevel } from '../state.js?v=0.17.1';
+import { derive } from '../derive.js?v=0.17.1';
+import { TRACKS } from '../data/stars.js?v=0.17.1';
+import * as A from '../astro.js?v=0.17.1';
+import { registry } from '../modes/kit.js?v=0.17.1';
+import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.17.1';
+import { keyAction, sticksClash } from './keys.js?v=0.17.1';
+import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.17.1';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
@@ -61,6 +62,24 @@ export function setupControls({ stage, god, human }) {
   $('btn-drawer').addEventListener('click', () => openDrawer(drawer.hidden));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !drawer.hidden) openDrawer(false);
+    // キーボード：スペース = 再生・止める、← → = 1つ送る（そのモードの「1時間」「1か月」「1日」）
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    const act = keyAction(e.key, t && t.tagName, t && t.type);
+    if (!act || state.mode === 'scale') return;
+    e.preventDefault();
+    touched();
+    if (act === 'play') {
+      if (!$('btn-play').disabled) setState({ playing: !state.playing });
+      return;
+    }
+    if (state.timeLocked) return;
+    const dir = act === 'fwd' ? 1 : -1;
+    const m = state.mode;
+    if (m === 'annual' || m === 'season') $(dir > 0 ? 'btn-month-fwd' : 'btn-month-back').click();
+    else if (m === 'moon') setState({ moonPhase: A.norm360(state.moonPhase + dir * MOON_DEG_PER_DAY), T: state.T + dir, playing: false });
+    else if (m === 'venus') setState({ venusAngle: A.norm360(state.venusAngle + dir * 5), playing: false });
+    else stepHour(dir);
   });
   $('btn-numbers').addEventListener('click', () => setShow({ numbers: !numbersOpen(state) }));
   const paneButtons = all('[data-panes]');
@@ -383,7 +402,9 @@ export function setupControls({ stage, god, human }) {
         NOON + ' 50%', DAY + ' ' + (s - 5) + '%', DAWN + ' ' + s + '%', NIGHT + ' ' + (s + 4) + '%', NIGHT + ' 100%',
       ].join(', ') + ')';
       // 昼が短くて目盛りが近いときは、文字を短くして重ならないようにする
-      const tight = s - r < 34;
+      // （スライダーがせまくて、文字のあいだが 90px とれないときも）
+      const trackW = time.clientWidth || 600;
+      const tight = s - r < 34 || ((50 - r) / 100) * trackW < 92 * scaleNow() || ((s - 50) / 100) * trackW < 92 * scaleNow();
       ticks.push([r, (tight ? '出 ' : '日の出 ') + hm(d.rs.sunrise), 'key sunmark' + (tight ? ' left' : '')],
         [s, (tight ? '入 ' : '日の入り ') + hm(d.rs.sunset), 'key sunmark' + (tight ? ' right' : '')]);
       noonText = tight ? '南中' : noonText;
@@ -399,9 +420,40 @@ export function setupControls({ stage, god, human }) {
       .join('');
   }
 
+  const scaleNow = () => Number(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1;
+  // 月・金星のスライダーの目もり：となりと重なる文字は短くし、それでも重なるなら出さない
+  const sticksSeen = new Map();
+  function fitSticks() {
+    for (const box of all('.sticks')) {
+      const w = box.clientWidth;
+      if (!w) continue;
+      const id = box.parentElement.parentElement.id;
+      const key = w + ':' + state.big;
+      if (sticksSeen.get(id) === key) continue;
+      sticksSeen.set(id, key);
+      const spans = [...box.children];
+      for (const sp of spans) {
+        if (sp.dataset.full) sp.textContent = sp.dataset.full;
+        sp.classList.remove('off');
+      }
+      const measure = () => spans.map((sp) => { const r = sp.getBoundingClientRect(); return { x: r.left, w: r.width }; });
+      const shorten = (sp) => {
+        if (!sp.dataset.short || sp.textContent === sp.dataset.short) return false;
+        sp.dataset.full = sp.textContent;
+        sp.textContent = sp.dataset.short;
+        return true;
+      };
+      let clash = sticksClash(measure());
+      clash.forEach((c, i) => { if (c) { if (!shorten(spans[i])) shorten(spans[i - 1]); } });
+      clash = sticksClash(measure());
+      clash.forEach((c, i) => { if (c) (spans[i].dataset.short ? spans[i] : spans[i - 1]).classList.add('off'); });
+    }
+  }
+
   function render() {
     placeSliders();
     syncLayout();
+    fitSticks();
     const d = derive();
     set('clock-date', d.clock.month + '月' + d.clock.date + '日');
     set('clock-time', hm(d.clock.hours));

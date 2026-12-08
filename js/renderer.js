@@ -63,6 +63,7 @@ export function createStage(canvas) {
       }
       v.labels.domElement.style.visibility = '';
       if (v.beforeRender) v.beforeRender();
+      if (v.declutter) v.declutter(); // 札の重なりをへらす（beforeRender で出す・消すが決まった後）
       renderer.render(v.scene, v.camera);
       v.labels.render(v.scene, v.camera);
     }
@@ -145,4 +146,4 @@ export function makeLabel(text, className = '') {
   return new THREE.CSS2DObject(el);
 }
 
-export { setText } from './renderer-text.js?v=0.17.0';
+export { setText } from './renderer-text.js?v=0.17.1';

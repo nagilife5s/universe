@@ -1,25 +1,28 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.17.0';
-import { PROBLEMS } from '../js/data/problems.js?v=0.17.0';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.17.0';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.17.0';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.17.0';
-import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.17.0';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.17.0';
-import { derive, getTracked } from '../js/derive.js?v=0.17.0';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.17.0';
-import * as A from '../js/astro.js?v=0.17.0';
-import * as C from '../js/data/cosmos.js?v=0.17.0';
-import { insetPlan } from '../js/ui/inset.js?v=0.17.0';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.17.0';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.17.0';
-import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.17.0';
-import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.17.0';
-import * as L from '../js/views/look.js?v=0.17.0';
-import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.17.0';
-import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.17.0';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.17.0';
-import { SPEEDS, SPEED_NAMES, PLAY_WHAT, speedInfo, speedLevel } from '../js/state.js?v=0.17.0';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.17.1';
+import { PROBLEMS } from '../js/data/problems.js?v=0.17.1';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.17.1';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.17.1';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.17.1';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.17.1';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.17.1';
+import { derive, getTracked } from '../js/derive.js?v=0.17.1';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.17.1';
+import * as A from '../js/astro.js?v=0.17.1';
+import * as C from '../js/data/cosmos.js?v=0.17.1';
+import { insetPlan } from '../js/ui/inset.js?v=0.17.1';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.17.1';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.17.1';
+import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.17.1';
+import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.17.1';
+import * as L from '../js/views/look.js?v=0.17.1';
+import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.17.1';
+import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.17.1';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.17.1';
+import { SPEEDS, SPEED_NAMES, PLAY_WHAT, speedInfo, speedLevel } from '../js/state.js?v=0.17.1';
+import { labelPrio, pinOffset } from '../js/objects/declutter.js?v=0.17.1';
+import { SMALL_STARS } from '../js/data/stars.js?v=0.17.1';
+import { keyAction, sticksClash } from '../js/ui/keys.js?v=0.17.1';
 
 export function runAppTests() {
   const results = [];
@@ -348,7 +351,7 @@ export function runAppTests() {
   // --- 「表示」メニュー ---
   {
     setState({ mode: 'diurnal', problem: null, showSet: {} });
-    ok('表示：はじめは、そのモードの標準（数値・星の名前・天頂はたたんでおく）', SHOW_KEYS.length >= 14 && SHOW_KEYS.every((k) => state.show[k] === !MODE_SHOW_OFF.diurnal.includes(k)) && state.show.numbers === false && state.show.bands === true && state.show.hdirs === true);
+    ok('表示：はじめは、そのモードの標準（数値・天頂はたたんでおく）', SHOW_KEYS.length >= 14 && SHOW_KEYS.every((k) => state.show[k] === !MODE_SHOW_OFF.diurnal.includes(k)) && state.show.numbers === false && state.show.bands === true && state.show.hdirs === true);
     ok('表示：標準で消すものは、どのモードも実在する項目だけ', MODES.every((m) => MODE_SHOW_OFF[m] && MODE_SHOW_OFF[m].every((k) => SHOW_KEYS.includes(k))));
     ok('表示：どのモードでも、主役の札（天体の名前・モードの札・あなた）は標準で出る', MODES.every((m) => defaultShow(m).names && defaultShow(m).modeTags && defaultShow(m).you));
     ok('表示：季節は太陽の通り道と高度を出す。月・金星は出さない', defaultShow('season').sunPath && defaultShow('season').altitude && !defaultShow('moon').sunPath && !defaultShow('venus').altitude);
@@ -544,6 +547,29 @@ export function runAppTests() {
     ok('速さ：いまの速さを言葉で言う（日周のふつう = 1秒で1時間、年周のふつう = 1秒で3日）', speedInfo('diurnal', 60).words === '1秒で1時間' && speedInfo('annual', 60).words === '1秒で3日' && speedInfo('diurnal', 60).rate === 60 && speedInfo('annual', 60).rate === 3);
     ok('速さ：半端な値は、いちばん近い段にする', speedLevel(0) === 0 && speedLevel(9999) === 4 && speedLevel(50) === 2);
     ok('再生で進むもの：モードごとに1つ（日周 = 時刻、年周・季節 = 日付、月・金星は時計が進まない）', MODES.every((m) => PLAY_WHAT[m]) && PLAY_WHAT.diurnal.clock === 'time' && PLAY_WHAT.annual.clock === 'date' && PLAY_WHAT.season.clock === 'date' && PLAY_WHAT.moon.clock === null);
+  }
+
+  // --- v0.17.1：神目線の札・星の名前・こぐま座・キーボード・目もり ---
+  {
+    ok('神目線の札：優先は 東西南北 > 天体の名前 > あなた > ふつうの札 > 時刻帯 > 小さい説明',
+      labelPrio('label dir4') > labelPrio('label tag sun body') && labelPrio('label tag body') > labelPrio('label tag you')
+      && labelPrio('label tag you') > labelPrio('label tag kit') && labelPrio('label tag star kit') > labelPrio('label tag band') && labelPrio('label tag band') > labelPrio('label tag mini kit'));
+    ok('神目線の札：重なったら、天体の名前を残して小さい説明を消す', (() => {
+      const items = [{ p: labelPrio('label tag mini'), box: { x: 100, y: 100, w: 60, h: 20 } }, { p: labelPrio('label tag body'), box: { x: 110, y: 104, w: 50, h: 24 } }, { p: labelPrio('label tag mini'), box: { x: 300, y: 100, w: 60, h: 20 } }];
+      const sorted = [...items].sort((a, b) => b.p - a.p);
+      const keep = pickLabels(sorted.map((i) => i.box));
+      return keep[0] === true && keep[sorted.indexOf(items[0])] === false && keep[sorted.indexOf(items[2])] === true;
+    })());
+    ok('神目線の札：天体の外へ出す距離は、遠くから見るほど長い（画面の上では同じ 20px）', pinOffset(4, 100, 40, 600) > 4 && pinOffset(4, 400, 40, 600) > pinOffset(4, 100, 40, 600)
+      && Math.abs((pinOffset(4, 300, 40, 600) - 4) / ((2 * 300 * Math.tan((20 * Math.PI) / 180)) / 600) - 20) < 1e-6);
+    ok('星の名前：星座を出すモード（日周・年周）では標準で出す。ほかのモードでは、たたんでおく', defaultShow('diurnal').starNames && defaultShow('annual').starNames && !defaultShow('season').starNames && !defaultShow('moon').starNames && !defaultShow('venus').starNames);
+    ok('星の名前：北極星と1等星に名前がある', STARS.polaris.name === '北極星' && ['sirius', 'vega', 'altair', 'deneb', 'betelgeuse', 'rigel', 'spica', 'antares'].every((k) => STARS[k] && STARS[k].name));
+    ok('北斗七星：札は「北斗七星（おおぐま座）」。星の通り道のボタンは「北斗七星」のまま', CONSTELLATIONS.dipper.name === '北斗七星（おおぐま座）' && TRACKS.dipper.name === '北斗七星');
+    ok('こぐま座：線をうすく、4等より暗い星を小さくかく（北極星とコカブはそのまま）', CONSTELLATIONS.ursaminor.faint === true && SMALL_STARS.has('yildun') && SMALL_STARS.has('etaumi') && !SMALL_STARS.has('polaris') && !SMALL_STARS.has('kochab')
+      && Object.keys(CONSTELLATIONS).filter((k) => CONSTELLATIONS[k].faint).join() === 'ursaminor');
+    ok('キーボード：スペース = 再生・止める、← → = 1つ送る', keyAction(' ') === 'play' && keyAction('ArrowRight', 'BODY') === 'fwd' && keyAction('ArrowLeft', 'BUTTON') === 'back' && keyAction('a') === null);
+    ok('キーボード：問題をえらぶ所や、スライダーの ← → は、そこの動きを優先する', keyAction(' ', 'SELECT') === null && keyAction('ArrowRight', 'INPUT', 'range') === null && keyAction(' ', 'INPUT', 'range') === 'play' && keyAction('ArrowLeft', 'SELECT') === null);
+    ok('目もり：左どなりと重なる文字が分かる', JSON.stringify(sticksClash([{ x: 0, w: 60 }, { x: 50, w: 60 }, { x: 200, w: 60 }])) === '[false,true,false]');
   }
 
   return results;

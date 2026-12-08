@@ -1,14 +1,14 @@
 // 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つ：
 //   sky  … 空を見上げる（標準）。半球の中心にいる「あなた」の目の位置から空を見る
 //   dome … 透明半球で見る。教科書の透明半球の図のように、半球を外から見る
-import { makeLabel, setText } from '../renderer.js?v=0.17.0';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.17.0';
-import { skyMaterial } from '../objects/materials.js?v=0.17.0';
-import * as A from '../astro.js?v=0.17.0';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.17.0';
-import { createDomeStars } from '../objects/sky.js?v=0.17.0';
-import { state as appState, setState } from '../state.js?v=0.17.0';
-import * as L from './look.js?v=0.17.0';
+import { makeLabel, setText } from '../renderer.js?v=0.17.1';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.17.1';
+import { skyMaterial } from '../objects/materials.js?v=0.17.1';
+import * as A from '../astro.js?v=0.17.1';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.17.1';
+import { createDomeStars } from '../objects/sky.js?v=0.17.1';
+import { state as appState, setState } from '../state.js?v=0.17.1';
+import * as L from './look.js?v=0.17.1';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -280,6 +280,8 @@ export function createHumanView(stage, el) {
     // 見えている所（見出しの下〜枠やボタンの上）のまん中が、カメラの正面から何度下にあるか・上下に何度見えているか
     const degPerPx = (inside ? vfov : L.SKY_FOV) / rect.h;
     if (facingEl) facingEl.style.bottom = Math.round(bottom + 8) + 'px'; // 説明の枠があるときは、その上に
+    const dragEl = el.querySelector('#drag-hint');
+    if (dragEl) dragEl.style.bottom = 'calc(' + Math.round(bottom + 8) + 'px + 26px * var(--s))'; // 「◯を向いています」のすぐ上
     const freeBottom = bottom + buttonsH;
     seenOffset = ((top - freeBottom) / 2 - view.shift.y) * degPerPx;
     seenFov = Math.max(20, (rect.h - top - freeBottom) * degPerPx);
@@ -306,12 +308,14 @@ export function createHumanView(stage, el) {
     }
     const fromYaw = yaw, fromPitch = pitch, fromTilt = tilt, fromZoom = zoom;
     const dYaw = A.norm180(toYaw - fromYaw);
+    // 行き先が「正面」なら、回っている間に枠の形が変わっても（URL で人目線だけを開いたときなど）、その枠の「正面」へ行く
+    const toHome = inside && Math.abs(toPitch - homePitch()) < 0.5;
     let t = 0;
     turning = stage.animate((dt) => {
       t = Math.min(1, t + dt / 0.5);
       const k = t * t * (3 - 2 * t);
       yaw = fromYaw + dYaw * k;
-      pitch = fromPitch + (toPitch - fromPitch) * k;
+      pitch = fromPitch + ((toHome ? homePitch() : toPitch) - fromPitch) * k;
       tilt = fromTilt + (toTilt - fromTilt) * k;
       zoom = fromZoom + (toZoom - fromZoom) * k;
       placeCamera();
@@ -385,6 +389,7 @@ export function createHumanView(stage, el) {
     if (turning) turning();
     turning = null;
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    document.body.classList.add('dragged'); // 「ドラッグで見回せます」を消す
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* つかめなくても、ドラッグはできる */ }
     el.classList.add('dragging');
   });

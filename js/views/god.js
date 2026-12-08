@@ -1,11 +1,12 @@
 // 神目線（宇宙から見る）：太陽・公転軌道・自転する地球・「あなた」・時刻帯
-import { makeLabel, setText } from '../renderer.js?v=0.17.0';
-import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.17.0';
-import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.17.0';
-import { createSpaceStars } from '../objects/sky.js?v=0.17.0';
-import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.17.0';
-import * as A from '../astro.js?v=0.17.0';
-import { getPlace } from '../state.js?v=0.17.0';
+import { makeLabel, setText } from '../renderer.js?v=0.17.1';
+import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.17.1';
+import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.17.1';
+import { createSpaceStars } from '../objects/sky.js?v=0.17.1';
+import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.17.1';
+import * as A from '../astro.js?v=0.17.1';
+import { getPlace } from '../state.js?v=0.17.1';
+import { pickLabels, labelSize, labelPrio, pinOffset } from '../objects/declutter.js?v=0.17.1';
 
 const THREE = window.THREE;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -212,7 +213,6 @@ export function createGodView(stage, el) {
 
     // 地球：地軸は固定。自転は「あなたの子午線が向く赤経 = 地方恒星時」で決める
     earth.position.copy(E);
-    earthLabel.position.copy(E).setY(-EARTH_R - 3);
     basis.makeBasis(
       v3(A.equatorialToWorld(d.lst - place.lon, 0)),
       v3(A.earthAxis()),
@@ -279,8 +279,61 @@ export function createGodView(stage, el) {
     for (const k in bands) bands[k].visible = (near || flags.farBands) && flags.showBands;
   };
 
+  // ---- 札を天体の外へ出す（どの向きから見ても、画面の上か下にずらす） ----
+  const pins = [];
+  const camUp = new THREE.Vector3();
+  /** label を、center（動く Vector3）にある半径 radius の天体の外へ出す。side = 1 で上、-1 で下 */
+  function pin(label, center, radius, side = 1) {
+    pins.push({ label, center, radius, side });
+  }
+  scene.add(sunLabel);
+  scene.add(earthLabel);
+  pin(sunLabel, sun.position, SUN_R, -1);
+  pin(earthLabel, earth.position, EARTH_R, -1);
+  function placePins() {
+    camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    for (const p of pins) {
+      const off = pinOffset(p.radius, camera.position.distanceTo(p.center), camera.fov, view.rect.h);
+      p.label.position.copy(p.center).addScaledVector(camUp, p.side * off);
+    }
+  }
+  // ---- 札が重なったら、優先の低い方を消す（人目線と同じ考え方。消すのは見た目だけ） ----
+  const seen = [];
+  const proj = new THREE.Vector3();
+  view.declutter = () => {
+    placePins();
+    seen.length = 0;
+    scene.traverseVisible((o) => {
+      if (o.isCSS2DObject) seen.push(o);
+    });
+    const { w, h } = view.rect;
+    const items = [];
+    for (const o of seen) {
+      const el = o.element;
+      o.getWorldPosition(proj).project(camera);
+      if (proj.z < -1 || proj.z > 1 || Math.abs(proj.x) > 1.1 || Math.abs(proj.y) > 1.1) {
+        el.classList.remove('clash');
+        continue;
+      }
+      const prio = labelPrio(el.className);
+      if (prio >= 9) continue; // 地球の上の東西南北は小さい丸。「あなた」の札のすぐそばに出るものなので、くらべない
+      const text = el.textContent;
+      const u = o.userData;
+      if (u.szText !== text || !u.szW) {
+        u.szText = text;
+        u.szW = el.offsetWidth;
+        u.szH = el.offsetHeight;
+      }
+      const size = u.szW ? { w: u.szW, h: u.szH } : labelSize(text.length);
+      items.push({ el, prio, box: { x: (proj.x * 0.5 + 0.5) * w, y: (0.5 - proj.y * 0.5) * h, ...size } });
+    }
+    items.sort((a, b) => b.prio - a.prio);
+    const keep = pickLabels(items.map((it) => it.box));
+    items.forEach((it, i) => it.el.classList.toggle('clash', !keep[i]));
+  };
+
   return {
-    view, scene, camera, controls, update, jump,
+    view, scene, camera, controls, update, jump, pin,
     getScope: () => scopeOf(kind),
     getKind: () => kind,
     isTop: () => kind.endsWith('Top'),

@@ -1,10 +1,10 @@
 // 金星のモード：内惑星の見え方。位置によって、形と大きさ、見える時間と方角が変わる
-import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.17.0';
-import { plainTexture, glowTexture } from '../objects/textures.js?v=0.17.0';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.17.0';
-import { ORBIT_R, DOME_R } from '../constants.js?v=0.17.0';
-import { state, setState, getPlace } from '../state.js?v=0.17.0';
-import * as A from '../astro.js?v=0.17.0';
+import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.17.1';
+import { plainTexture, glowTexture } from '../objects/textures.js?v=0.17.1';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.17.1';
+import { ORBIT_R, DOME_R } from '../constants.js?v=0.17.1';
+import { state, setState, getPlace } from '../state.js?v=0.17.1';
+import * as A from '../astro.js?v=0.17.1';
 
 const THREE = window.THREE;
 const VENUS_R = ORBIT_R * A.VENUS_A;
@@ -40,6 +40,7 @@ export function createVenusMode({ god, human }) {
   lines.frustumCulled = false;
   gGroup.add(lines);
   const vLabel = kit.make('金星', 'tag', god.scene);
+  god.pin(vLabel, venus.position, 4.2, 1); // 札は金星の外（上）へ。光っている側をかくさない
   const orbitLabel = kit.make('金星の通り道（地球より内側）', 'tag mini', god.scene);
 
   // ---------- 人目線：夕方や明け方の空の金星 ----------
@@ -75,7 +76,6 @@ export function createVenusMode({ god, human }) {
     pos.setXYZ(0, E.x, E.y, E.z); pos.setXYZ(1, V.x, V.y, V.z);
     pos.setXYZ(2, E.x, E.y, E.z); pos.setXYZ(3, 0, 0, 0);
     pos.needsUpdate = true;
-    vLabel.position.copy(V).setY(7);
     // 通り道の札は、金星がよく来る位置（よいの明星・明けの明星・太陽の向こう側）と重ならない所に置く
     orbitLabel.position.copy(v3(A.eclipticToWorld(earthLon + 115, VENUS_R))).setY(4);
 

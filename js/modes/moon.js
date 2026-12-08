@@ -1,10 +1,10 @@
 // 月のモード：月の位置と満ち欠け。日食・月食（月の通り道の傾き）
-import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.17.0';
-import { plainTexture } from '../objects/textures.js?v=0.17.0';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.17.0';
-import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.17.0';
-import { state, setState, getPlace } from '../state.js?v=0.17.0';
-import * as A from '../astro.js?v=0.17.0';
+import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.17.1';
+import { plainTexture } from '../objects/textures.js?v=0.17.1';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.17.1';
+import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.17.1';
+import { state, setState, getPlace } from '../state.js?v=0.17.1';
+import * as A from '../astro.js?v=0.17.1';
 
 const THREE = window.THREE;
 const MOON_ORBIT = 13; // 神目線での月の通り道の半径（実際よりずっと近くにかいている）
@@ -38,6 +38,7 @@ export function createMoonMode({ god, human }) {
   const moon = new THREE.Mesh(new THREE.SphereGeometry(1.25, 32, 16), moonMat);
   god.scene.add(moon);
   const moonLabel = kit.make('月', 'tag mini', god.scene);
+  god.pin(moonLabel, moon.position, 1.25, 1); // 札は月の外（上）へ
   const spots = [[0, '新月の位置'], [90, '上弦の月の位置'], [180, '満月の位置'], [270, '下弦の月の位置']]
     .map(([deg, text]) => ({ deg, l: kit.make(text, 'tag mini star', god.scene) }));
   // 地球のかげ（月食）：太陽と反対へのびる、うすい円すい
@@ -111,7 +112,6 @@ export function createMoonMode({ god, human }) {
     if (kind === 'lunar') moonMat.uniforms.tint.value.set(0.75, 0.3, 0.2);
     else moonMat.uniforms.tint.value.set(1, 1, 1);
     moonMat.uniforms.dark.value = kind === 'lunar' ? 0.5 : 0.12;
-    moonLabel.position.copy(moon.position).addScaledVector(Y, 3);
     moonLabel.visible = labelsOn && moonOn;
     for (const s of spots) {
       s.l.position.copy(E).add(at(s.deg).multiplyScalar(1.28));

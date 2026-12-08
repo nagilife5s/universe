@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.17.0';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.17.1';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -39,13 +39,14 @@ export const SHOW_ALL = Object.fromEntries(SHOW_KEYS.map((k) => [k, true]));
 /** 文字だけぜんぶ消した設定 */
 export const SHOW_NO_TEXT = Object.fromEntries(SHOW_ITEMS.map((i) => [i.key, !i.text]));
 // はじめは出さないもの（生徒の画面で、3D の絵をすっきり見せるため。「表示」メニューで出せる）
-const OFF_ALWAYS = ['numbers', 'starNames', 'zenith'];
+// 星の名前（北極星と1等星など）は、星座を出すモード（日周・年周）では標準で出す（v0.17.1。北極星が分かれば、こぐま座と北斗七星を見分けられる）
+const OFF_ALWAYS = ['numbers', 'zenith'];
 export const MODE_SHOW_OFF = {
   diurnal: [...OFF_ALWAYS],
   annual: [...OFF_ALWAYS, 'bands', 'dirs4', 'rays', 'altitude', 'sunPath'],
-  season: [...OFF_ALWAYS, 'bands', 'dirs4', 'conLines', 'conNames', 'art'],
-  moon: [...OFF_ALWAYS, 'dirs4', 'conLines', 'conNames', 'art', 'altitude', 'sunPath'],
-  venus: [...OFF_ALWAYS, 'dirs4', 'conLines', 'conNames', 'art', 'altitude', 'sunPath'],
+  season: [...OFF_ALWAYS, 'bands', 'dirs4', 'conLines', 'conNames', 'starNames', 'art'],
+  moon: [...OFF_ALWAYS, 'dirs4', 'conLines', 'conNames', 'starNames', 'art', 'altitude', 'sunPath'],
+  venus: [...OFF_ALWAYS, 'dirs4', 'conLines', 'conNames', 'starNames', 'art', 'altitude', 'sunPath'],
   scale: [...OFF_ALWAYS],
 };
 /** そのモードの標準の表示 */

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.17.0">
+<link rel="stylesheet" href="css/app.css?v=0.17.1">
 </head>
 <body>
 <header id="header">
@@ -51,6 +51,7 @@
     <div class="view-title human"><b>人目線</b><small id="human-sub">あなたの目で見た空</small></div>
     <button class="chip" id="look-hint" hidden></button>
     <div class="view-note" id="day-star-note" hidden>昼は空が明るくて見えないが、星はある</div>
+    <div id="drag-hint">◀ ドラッグで見回せます ▶</div>
     <div id="facing-now" hidden></div>
     <div id="under-note" hidden>地平線より下は、地面にかくれて<b>本当は見えません</b></div>
     <div id="inset" hidden></div>
@@ -201,7 +202,7 @@
       </div>
       <div class="foot">
         <span>※ 授業用に、太陽は正午に南中するとしています　<span id="mode-note"></span></span>
-        <span id="version">v0.17.0</span>
+        <span id="version">v0.17.1</span>
       </div>
     </div>
   </div>
@@ -216,7 +217,7 @@
   <!-- いつも見える1行：再生／そのモードの「1つ送る」／主役のスライダー／向く方角／くわしい操作 -->
   <div class="row" id="main-row">
     <div class="group" id="transport">
-      <button class="chip play" id="btn-play">▶ 再生</button>
+      <button class="chip play" id="btn-play" title="再生・止める（スペースキー）">▶ 再生</button>
       <span class="group" id="speed-box" role="group" aria-label="再生の速さ">
         <button class="chip sq" id="btn-slower" title="再生をおそくする" aria-label="再生をおそくする">−</button>
         <span id="speed-now" aria-live="polite"><b id="play-what">時刻が進む</b><span id="speed-text">ふつう・1秒で1時間</span></span>
@@ -277,7 +278,7 @@
       <span class="hint">金星の位置</span>
       <div class="slide-wrap">
         <input id="venus-angle" class="slider" type="range" min="0" max="360" step="1" aria-label="金星の位置">
-        <div class="sticks"><span style="left:0%">地球に近い</span><span style="left:12.2%">明けの明星</span><span style="left:50%">太陽の向こう側</span><span style="left:87.8%">よいの明星</span><span style="left:100%">地球に近い</span></div>
+        <div class="sticks"><span style="left:0%" data-short="近い">地球に近い</span><span style="left:12.2%">明けの明星</span><span style="left:50%">太陽の向こう側</span><span style="left:87.8%">よいの明星</span><span style="left:100%" data-short="近い">地球に近い</span></div>
       </div>
     </div>
   </div>
@@ -288,9 +289,9 @@
   <p id="fatal-detail"></p>
 </div>
 
-<script src="vendor/three.min.js?v=0.17.0"></script>
-<script src="vendor/OrbitControls.js?v=0.17.0"></script>
-<script src="vendor/CSS2DRenderer.js?v=0.17.0"></script>
-<script type="module" src="js/main.js?v=0.17.0"></script>
+<script src="vendor/three.min.js?v=0.17.1"></script>
+<script src="vendor/OrbitControls.js?v=0.17.1"></script>
+<script src="vendor/CSS2DRenderer.js?v=0.17.1"></script>
+<script type="module" src="js/main.js?v=0.17.1"></script>
 </body>
 </html>

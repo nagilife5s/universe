@@ -143,6 +143,7 @@ body.cover-human #look-hint { display: none; }
 /* ---------- 3D の中のラベル ---------- */
 .labels { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .label { color: var(--text); font-weight: 800; white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 2px #000; }
+.label.clash { visibility: hidden; } /* ほかの札と重なるので、いまは出さない */
 .label.tag {
   font-size: calc(15px * var(--s)); padding: 0 8px; border-radius: 8px;
   background: rgba(10, 14, 40, 0.78); border: 1.5px solid rgba(255, 255, 255, 0.55); text-shadow: none;
@@ -274,6 +275,7 @@ body.hide-clock #date-wrap { visibility: hidden; }
 .sticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .sticks span:first-child { transform: translateX(-15%); }
 .sticks span:last-child { transform: translateX(-85%); }
+.sticks span.off { visibility: hidden; }
 [inert].slide { opacity: 0.45; }
 
 /* 再生の速さ（−／＋）と、再生で進むもの */
@@ -304,6 +306,8 @@ body.plays-time .plays[data-plays="time"], body.plays-date .plays[data-plays="da
   content: ""; position: absolute; top: 100%; left: calc(40px * var(--s));
   border: 8px solid transparent; border-top-color: #ffb84a;
 }
+/* 吹き出しが出ている間は、神目線の凡例を上へよける（年周運動の凡例の3行目がかくれないように） */
+body:not(.touched):not(.in-problem):not(.drawer-open) #god-legend { bottom: calc(46px * var(--s)); }
 body.touched #first-hint, body.in-problem #first-hint, body.drawer-open #first-hint { display: none; }
 
 /* ---------- 「くわしい操作」の操作盤（開いたときだけ出る） ---------- */
@@ -381,6 +385,12 @@ body.holding #look-hint { pointer-events: none; }
   font-size: calc(13px * var(--s)); font-weight: 700; color: #04241a; background: rgba(73, 217, 177, 0.92); border-radius: 999px; padding: 1px 12px;
 }
 body.cover-human #facing-now, body.off-hdirs #facing-now { display: none; }
+/* はじめて人目線をドラッグするまで出す一言 */
+#drag-hint {
+  position: absolute; left: 50%; bottom: calc(34px * var(--s)); transform: translateX(-50%); z-index: 3; pointer-events: none; white-space: nowrap;
+  font-size: calc(13px * var(--s)); font-weight: 700; color: #fff; background: rgba(8, 12, 40, 0.72); border: 1px solid var(--line); border-radius: 999px; padding: 1px 12px;
+}
+body.dragged #drag-hint, body.cover-human #drag-hint, body.holding #drag-hint, body.in-problem #drag-hint, body.mode-scale #drag-hint { display: none; }
 body.cover-human #under-note { display: none; }
 .foot { display: flex; justify-content: space-between; gap: 12px; font-size: calc(13px * var(--s)); color: var(--sub); }
 
