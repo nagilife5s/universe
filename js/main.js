@@ -1,21 +1,21 @@
-import { createStage } from './renderer.js?v=0.13.0';
-import { createGodView } from './views/god.js?v=0.13.0';
-import { createHumanView } from './views/human.js?v=0.13.0';
-import { state, setState, subscribe, getPlace, MODES, MODE_CAM } from './state.js?v=0.13.0';
-import { derive } from './derive.js?v=0.13.0';
-import { setupControls } from './ui/controls.js?v=0.13.0';
-import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.13.0';
-import { setupInset } from './ui/inset.js?v=0.13.0';
-import { registry } from './modes/kit.js?v=0.13.0';
-import { setupUrl, applyHash } from './ui/url.js?v=0.13.0';
-import { monthDayToDay } from './astro.js?v=0.13.0';
-import { createScaleView } from './views/scale.js?v=0.13.0';
-import { setupScaleUI } from './ui/scale-ui.js?v=0.13.0';
-import { createAnnualMode } from './modes/annual.js?v=0.13.0';
-import { createSeasonMode } from './modes/season.js?v=0.13.0';
-import { createMoonMode } from './modes/moon.js?v=0.13.0';
-import { createVenusMode } from './modes/venus.js?v=0.13.0';
-import { setArtImageListener } from './objects/sky.js?v=0.13.0';
+import { createStage } from './renderer.js?v=0.14.0';
+import { createGodView } from './views/god.js?v=0.14.0';
+import { createHumanView } from './views/human.js?v=0.14.0';
+import { state, setState, subscribe, getPlace, MODES, MODE_CAM } from './state.js?v=0.14.0';
+import { derive } from './derive.js?v=0.14.0';
+import { setupControls } from './ui/controls.js?v=0.14.0';
+import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.14.0';
+import { setupInset } from './ui/inset.js?v=0.14.0';
+import { registry } from './modes/kit.js?v=0.14.0';
+import { setupUrl, applyHash } from './ui/url.js?v=0.14.0';
+import { monthDayToDay } from './astro.js?v=0.14.0';
+import { createScaleView } from './views/scale.js?v=0.14.0';
+import { setupScaleUI } from './ui/scale-ui.js?v=0.14.0';
+import { createAnnualMode } from './modes/annual.js?v=0.14.0';
+import { createSeasonMode } from './modes/season.js?v=0.14.0';
+import { createMoonMode } from './modes/moon.js?v=0.14.0';
+import { createVenusMode } from './modes/venus.js?v=0.14.0';
+import { setArtImageListener } from './objects/sky.js?v=0.14.0';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;
@@ -140,7 +140,8 @@ function start() {
       if (state.mode === 'scale' && !scale) {
         const el = document.getElementById('scale');
         scale = createScaleView(stage, el);
-        scaleUI = setupScaleUI({ stage, el });
+        scaleUI = setupScaleUI({ stage, el, scale });
+        scale.aimNow(state.z); // はじめから銀河系の広さで開いたときは、渦が見える角度にする
         lastZ = null;
       }
       // そのモードの見方にする（タブ・URL・問題のどこから開いても、ここ1か所）

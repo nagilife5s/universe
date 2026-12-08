@@ -1,7 +1,7 @@
 // 季節の変化の「説明の枠」の中身（南中高度の式・光の当たり方・2地点の比べ）。
 // 画面を使わない計算と文字だけ（テストできるように分けてある）
-import { PLACES } from '../state.js?v=0.13.0';
-import * as A from '../astro.js?v=0.13.0';
+import { PLACES } from '../state.js?v=0.14.0';
+import * as A from '../astro.js?v=0.14.0';
 
 const hm = (hours) => {
   const mins = Math.round(hours * 60);

@@ -4,7 +4,7 @@
 //   yaw   … 南を向いたときが 0°。左（東）へ回ると＋。カメラの回転と同じ
 //   pitch … 見上げる角度。0° = 地平線、90° = 天頂（真上）
 // 方位は 北=0°、東=90°、南=180°、西=270°
-import { norm180, norm360 } from '../astro.js?v=0.13.0';
+import { norm180, norm360 } from '../astro.js?v=0.14.0';
 
 export const FACING_ANGLE = { S: 0, E: 90, N: 180, W: -90 }; // 向くボタンの yaw
 export const PITCH_HOME = 30; // 「正面」の見上げる角度（地平線が画面の下のほうに来る）

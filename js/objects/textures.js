@@ -346,3 +346,155 @@ export function starField(radius = 900) {
   });
   return new THREE.Points(geo, mat);
 }
+
+// ---------- 宇宙の広さ：雲・天の川・銀河系の円盤 ----------
+/** 地球の雲（白、アルファで濃さ）。経度・緯度の画像。中緯度に多く、亜熱帯に少ない */
+export function cloudTexture(W = 512, H = 256) {
+  const c = canvas(W, H);
+  paintSphere(c, (d, o, x, y, z, lat) => {
+    const a = Math.abs(lat);
+    // 緯度ごとの雲の多さ：赤道（熱帯の雲）・中緯度（低気圧）に多く、20〜30°と極は少なめ
+    const belt = 0.42 + 0.12 * Math.exp(-((a / 8) ** 2)) + 0.16 * Math.exp(-(((a - 52) / 14) ** 2)) - 0.1 * Math.exp(-(((a - 25) / 7) ** 2));
+    // 東西にのびた、うずを巻いた雲（座標を少しゆがめる）
+    const wx = fbm(x * 2.2 + 11, y * 2.2, z * 2.2, 3);
+    const n = fbm(x * 3.2 + wx * 1.6, y * 6.0, z * 3.2 + wx * 1.6, 5);
+    const v = smooth(1 - belt, 1 - belt + 0.22, n);
+    d[o] = 255; d[o + 1] = 255; d[o + 2] = 255; d[o + 3] = Math.round(v * 235);
+  });
+  return toTexture(c);
+}
+
+/**
+ * 天の川（背景の球に貼る。three.js の SphereGeometry の uv にそのまま合う）。
+ * 銀河面は y=0、銀河の中心は +x の向き。球ごと 60° 傾けて使う
+ */
+export function milkyWayTexture(W = 1024, H = 512) {
+  const c = canvas(W, H);
+  const g = c.getContext('2d');
+  const img = g.createImageData(W, H);
+  const d = img.data;
+  for (let py = 0; py < H; py++) {
+    const th = ((py + 0.5) / H) * Math.PI;
+    const y = Math.cos(th), s = Math.sin(th);
+    const b = Math.asin(y) / RAD; // 銀緯
+    for (let px = 0; px < W; px++) {
+      const o = (py * W + px) * 4;
+      d[o + 3] = 255;
+      if (Math.abs(b) > 50) continue;
+      const ph = ((px + 0.5) / W) * Math.PI * 2;
+      const x = -Math.cos(ph) * s, z = Math.sin(ph) * s;
+      const l = Math.atan2(z, x) / RAD; // 銀経（中心が 0）
+      const near = Math.exp(-((l / 45) ** 2)); // 中心の方角ほど明るく太い
+      const w = 3.2 + 4.5 * near;
+      const n = fbm(x * 4 + 3, y * 7, z * 4, 5);
+      const clump = smooth(0.35, 0.75, n); // 星の雲のかたまり
+      let v = Math.exp(-((b / w) ** 2)) * (0.45 + 0.55 * near) * (0.25 + 1.3 * clump);
+      v += 0.18 * Math.exp(-((b / (w * 2.5)) ** 2)); // まわりのうすい光
+      v += 0.8 * Math.exp(-((l / 12) ** 2) - ((b / 5) ** 2)); // 中心のふくらみ
+      // 暗い筋（ちりの帯）：中心から 120° くらいまで、銀河面のすぐ上を走る
+      const lane = Math.exp(-(((b - 0.5 + 1.0 * (fbm(x * 6, y * 6, z * 6 + 9, 2) - 0.5)) / 0.9) ** 2)) * Math.exp(-((l / 80) ** 2)) * (0.4 + 0.8 * fbm(x * 9, y * 9 + 5, z * 9, 3));
+      v *= 1 - Math.min(0.85, lane);
+      v = Math.min(1.4, v);
+      const warm = near * 0.8;
+      d[o] = Math.min(255, 72 * v * (1 + 0.45 * warm));
+      d[o + 1] = Math.min(255, 68 * v * (1 + 0.15 * warm));
+      d[o + 2] = Math.min(255, 80 * v * (1 - 0.25 * warm));
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return toTexture(c);
+}
+
+/**
+ * 銀河系の円盤を真上から見た絵（中心が光り、4本の腕・暗いちりの筋・星の生まれる赤い点）。
+ * 画像の (x, y) は銀河面の (x, z) に、腕の形は scale.js の点の式（t = 腕 + log(d/3000)*2.6）に合わせる。
+ * R_LY = 画像の半分の幅が何光年か
+ */
+export function galaxyDiskTexture(size = 1024, R_LY = 55000) {
+  const c = canvas(size, size);
+  const g = c.getContext('2d');
+  const h = size / 2, k = h / R_LY;
+  g.translate(h, h);
+  let seed = 2024;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const gauss = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.2;
+  // ぼかした丸を1つ作って、何度も貼る（速い）
+  const blob = canvas(64, 64);
+  const bg = blob.getContext('2d');
+  const grad = bg.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.4, 'rgba(255,255,255,0.45)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  bg.fillStyle = grad;
+  bg.fillRect(0, 0, 64, 64);
+  const tinted = (r, gg, b) => {
+    const t = canvas(64, 64);
+    const tg = t.getContext('2d');
+    tg.drawImage(blob, 0, 0);
+    tg.globalCompositeOperation = 'source-in';
+    tg.fillStyle = `rgb(${r},${gg},${b})`;
+    tg.fillRect(0, 0, 64, 64);
+    return t;
+  };
+  const blue = tinted(150, 180, 255), white = tinted(235, 235, 255), warm = tinted(255, 215, 160), pink = tinted(255, 120, 150);
+  // うすい円盤
+  const disk = g.createRadialGradient(0, 0, 0, 0, 0, h);
+  disk.addColorStop(0, 'rgba(255,230,190,0.55)');
+  disk.addColorStop(0.25, 'rgba(170,175,220,0.22)');
+  disk.addColorStop(0.75, 'rgba(110,130,200,0.08)');
+  disk.addColorStop(1, 'rgba(90,110,190,0)');
+  g.fillStyle = disk;
+  g.fillRect(-h, -h, size, size);
+  g.globalCompositeOperation = 'lighter';
+  const armPoint = (spread) => {
+    const d = 3000 + Math.pow(rnd(), 0.75) * 47000;
+    const arm = Math.floor(rnd() * 4) * (Math.PI / 2);
+    const t = arm + Math.log(d / 3000) * 2.6 + gauss() * spread * (0.16 + 1200 / d);
+    return [d * Math.cos(t) * k, d * Math.sin(t) * k, d];
+  };
+  // 腕（青白い光の帯）
+  for (let i = 0; i < 5000; i++) {
+    const [x, y, d] = armPoint(1);
+    const s = (10 + rnd() * 18) * (size / 1024);
+    g.globalAlpha = 0.05 + 0.06 * (1 - d / 50000);
+    g.drawImage(rnd() < 0.7 ? blue : white, x - s / 2, y - s / 2, s, s);
+  }
+  // 星の生まれる所（腕にそった小さな赤い点）
+  for (let i = 0; i < 260; i++) {
+    const [x, y] = armPoint(0.6);
+    const s = (3 + rnd() * 4) * (size / 1024);
+    g.globalAlpha = 0.35;
+    g.drawImage(pink, x - s / 2, y - s / 2, s, s);
+  }
+  // 中心のふくらみと棒（黄色っぽく、強く光る）
+  g.globalAlpha = 1;
+  g.save();
+  g.rotate(0.45);
+  g.scale(1, 0.42);
+  const bar = g.createRadialGradient(0, 0, 0, 0, 0, 13000 * k);
+  bar.addColorStop(0, 'rgba(255,235,190,0.9)');
+  bar.addColorStop(0.5, 'rgba(255,205,140,0.35)');
+  bar.addColorStop(1, 'rgba(255,190,120,0)');
+  g.fillStyle = bar;
+  g.beginPath(); g.arc(0, 0, 13000 * k, 0, Math.PI * 2); g.fill();
+  g.restore();
+  const core = g.createRadialGradient(0, 0, 0, 0, 0, 7000 * k);
+  core.addColorStop(0, 'rgba(255,250,235,1)');
+  core.addColorStop(0.3, 'rgba(255,225,170,0.8)');
+  core.addColorStop(1, 'rgba(255,200,130,0)');
+  g.fillStyle = core;
+  g.beginPath(); g.arc(0, 0, 7000 * k, 0, Math.PI * 2); g.fill();
+  // 暗いちりの筋（腕の内側のふちを少し削る）
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 2200; i++) {
+    const d = 5000 + Math.pow(rnd(), 0.8) * 40000;
+    const arm = Math.floor(rnd() * 4) * (Math.PI / 2);
+    const t = arm + Math.log(d / 3000) * 2.6 - 0.22 + gauss() * 0.05;
+    const s = (5 + rnd() * 8) * (size / 1024);
+    g.globalAlpha = 0.12;
+    g.drawImage(blob, d * Math.cos(t) * k - s / 2, d * Math.sin(t) * k - s / 2, s, s);
+  }
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  return toTexture(c);
+}

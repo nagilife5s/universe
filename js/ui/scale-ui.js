@@ -1,11 +1,11 @@
 // 「宇宙の広さ」モードの操作パネル
-import { state, setState, subscribe } from '../state.js?v=0.13.0';
-import { Z_MIN, Z_MAX, STOPS, captionFor, formatDistance, formatLightTime } from '../data/cosmos.js?v=0.13.0';
+import { state, setState, subscribe } from '../state.js?v=0.14.0';
+import { Z_MIN, Z_MAX, STOPS, captionFor, formatDistance, formatLightTime } from '../data/cosmos.js?v=0.14.0';
 
 const $ = (id) => document.getElementById(id);
 const clampZ = (z) => Math.max(Z_MIN, Math.min(Z_MAX, z));
 
-export function setupScaleUI({ stage, el }) {
+export function setupScaleUI({ stage, el, scale = null }) {
   const slider = $('zoom');
   slider.min = String(Z_MIN);
   slider.max = String(Z_MAX);
@@ -13,6 +13,7 @@ export function setupScaleUI({ stage, el }) {
 
   let cancel = null;
   const stopMoving = () => {
+    if (scale) scale.endJourney();
     if (cancel) cancel();
     cancel = null;
     if (state.zPlaying) setState({ zPlaying: false });
@@ -34,8 +35,13 @@ export function setupScaleUI({ stage, el }) {
       // 長い旅は同じ速さで進める（出だしがおそくならないように）。短い移動は、なめらかに動き出して止まる
       const e = steady ? t : t * t * (3 - 2 * t);
       setState({ z: from + (to - from) * e });
+      if (scale) {
+        if (steady) scale.journeyCamera(state.z); // 旅の間はカメラが回り込む
+        else scale.aimCamera(e); // 銀河系へ行くときは、渦が見える角度へ回す
+      }
       if (t >= 1) {
         cancel = null;
+        if (scale) scale.endJourney();
         if (state.zPlaying) setState({ zPlaying: false });
         return false;
       }
@@ -62,6 +68,7 @@ export function setupScaleUI({ stage, el }) {
     b.addEventListener('click', () => {
       setState({ zPlaying: false });
       flyTo(s.z, 0.45);
+      if (scale) scale.startAim(s.z);
     });
     stops.appendChild(b);
   }
@@ -76,6 +83,7 @@ export function setupScaleUI({ stage, el }) {
     // はてまで行っていたら、地球からやり直す
     if (state.z > Z_MAX - 0.3) setState({ z: Z_MIN });
     flyTo(Z_MAX, 3.0, true); // 説明を読めるよう、ゆっくり（全部で約1分）
+    if (scale) scale.startJourney(state.z);
     setState({ zPlaying: true });
   });
   $('btn-home').addEventListener('click', () => {

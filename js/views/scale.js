@@ -3,12 +3,12 @@
 // しくみ：カメラは動かさず、画面の中心から端までの距離 R（km）を変える。
 //   z = log10(R)。ものは大きさの段（レイヤー）ごとにまとめ、「その段の単位 ÷ R」でちぢめて描く。
 //   小さすぎる段・大きすぎる段は消す。中心は、はじめは地球。太陽系が見える広さになると、太陽へ移る。
-import { makeLabel } from '../renderer.js?v=0.13.0';
-import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture } from '../objects/textures.js?v=0.13.0';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.13.0';
-import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.13.0';
-import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.13.0';
-import * as A from '../astro.js?v=0.13.0';
+import { makeLabel } from '../renderer.js?v=0.14.0';
+import { glowTexture, coronaTexture, simpleEarthTexture, starField, galaxyTexture, cloudTexture, milkyWayTexture, galaxyDiskTexture } from '../objects/textures.js?v=0.14.0';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.14.0';
+import { STARS, CONSTELLATIONS } from '../data/stars.js?v=0.14.0';
+import { KM_PER_AU, KM_PER_LY, PLANETS, STAR_DIST, STAR_LABELS, GALAXIES } from '../data/cosmos.js?v=0.14.0';
+import * as A from '../astro.js?v=0.14.0';
 
 const THREE = window.THREE;
 const VIEW_R = 85; // 画面の中心から上のはしまでが、3Dの中では約85（カメラの位置と視野で決まる）
@@ -69,8 +69,36 @@ export function createScaleView(stage, el) {
   controls.rotateSpeed = 0.6;
   controls.addEventListener('change', stage.requestRender);
 
+  // 銀河面の向き。はじめの見方で、天の川の帯が画面の下を横切るように決める。
+  // GAL_N＝銀河面に垂直な向き、GAL_C＝銀河の中心の方角（画面の右おく）。背景の帯と銀河系の円盤は、同じ向きを使う
+  const GAL = (() => {
+    const d = new THREE.Vector3(0, -105, -235).normalize(); // はじめのカメラの向き
+    const e = new THREE.Vector3(1, 0, 0); // 画面の右
+    const u = new THREE.Vector3().crossVectors(e, d).normalize(); // 画面の上
+    const p1 = d.clone().multiplyScalar(Math.cos(18 * RAD)).addScaledVector(u, -Math.sin(18 * RAD)); // 画面の下 18° を通る
+    const n = new THREE.Vector3().crossVectors(p1, e).normalize();
+    if (n.y < 0) n.negate();
+    const c = p1.clone().multiplyScalar(Math.cos(40 * RAD)).addScaledVector(e, Math.sin(40 * RAD)).normalize();
+    const z = new THREE.Vector3().crossVectors(c, n);
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(c, n, z));
+    return { n, c, q };
+  })();
   const backdrop = starField(1600);
+  // 背景の星の帯（textures.js では x 軸まわりに 60° 傾けてある）を、上の銀河面へ向けなおす
+  backdrop.quaternion.copy(GAL.q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -60 * RAD));
   scene.add(backdrop);
+  // 天の川：星の帯と同じ傾き（60°）の、ぼんやり光る帯。銀河の中心の方角（+x）がいちばん明るい
+  const milkyWay = new THREE.Mesh(
+    new THREE.SphereGeometry(1500, 48, 24),
+    new THREE.MeshBasicMaterial({
+      map: milkyWayTexture(), side: THREE.BackSide, transparent: true, opacity: 1,
+      depthWrite: false, blending: THREE.AdditiveBlending,
+    })
+  );
+  milkyWay.quaternion.copy(GAL.q);
+  milkyWay.renderOrder = -2;
+  milkyWay.frustumCulled = false;
+  scene.add(milkyWay);
 
   const layers = []; // ちぢめて描く、ものの集まり
   const markers = []; // 大きさを変えずに、位置だけ動かす印（点とラベル）
@@ -124,6 +152,43 @@ export function createScaleView(stage, el) {
     const earth = new THREE.Mesh(new THREE.SphereGeometry(6371, 64, 32), mat);
     earth.rotation.set(0.41, 2.2, 0); // 地軸を少し傾け、日本のあたりを手前に
     L.group.add(earth);
+    // 雲（このモードだけ）：地球より少し外の球。昼側だけ白く、夜側は暗い
+    const cloudMat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: cloudTexture() }, sunDir: { value: SUN_DIR.clone() } },
+      vertexShader: `varying vec2 vUv; varying vec3 vN;
+void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform sampler2D map; uniform vec3 sunDir; varying vec2 vUv; varying vec3 vN;
+void main() {
+  float ndl = dot(normalize(vN), sunDir);
+  float light = 0.12 + 0.95 * smoothstep(-0.08, 0.7, ndl);
+  float a = texture2D(map, vUv).a * 0.85;
+  gl_FragColor = vec4(vec3(light), a);
+}`,
+      transparent: true, depthWrite: false,
+    });
+    const clouds = new THREE.Mesh(new THREE.SphereGeometry(6371 * 1.012, 64, 32), cloudMat);
+    clouds.rotation.copy(earth.rotation);
+    clouds.rotation.y += 0.3;
+    L.group.add(clouds);
+    // 大気のふち（このモードだけ）：ふちほど青く光る。太陽の側が明るく、夜側へ回ると消える
+    const airMat = new THREE.ShaderMaterial({
+      uniforms: { sunDir: { value: SUN_DIR.clone() } },
+      vertexShader: `varying vec3 vN; varying vec3 vP;
+void main() { vN = normalize(mat3(modelMatrix) * normal); vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+      fragmentShader: `uniform vec3 sunDir; varying vec3 vN; varying vec3 vP;
+void main() {
+  vec3 n = normalize(vN);
+  vec3 v = normalize(cameraPosition - vP);
+  float rim = 1.0 - abs(dot(n, v));
+  float lit = smoothstep(-0.35, 0.45, dot(n, sunDir));
+  float a = pow(rim, 2.2) * (0.15 + 0.85 * lit);
+  // 地球の外側にはみ出す所（ふち）は、外へ向かってうすくなる
+  gl_FragColor = vec4(vec3(0.35, 0.65, 1.0) * a * 1.6, a);
+}`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const air = new THREE.Mesh(new THREE.SphereGeometry(6371 * 1.045, 64, 32), airMat);
+    L.group.add(air);
     L.add(circle(6771, 0xffe59a, 0.9));
     L.add(circle(42164, 0x9fd0ff, 0.8));
     L.add(circle(384400, 0xe8eeff, 0.8));
@@ -227,9 +292,9 @@ export function createScaleView(stage, el) {
   // ---------- 5. 銀河系（単位：光年）。太陽系は中心から約2万6千光年 ----------
   {
     const L = addLayer(KM_PER_LY, [16.6, 17.3, 20.4, 21.0]);
-    const tilt = new THREE.Group(); // 銀河の円盤は、太陽系の面から約60°傾いている
-    tilt.rotation.x = 60 * RAD;
-    tilt.position.set(26000, 0, 0);
+    const tilt = new THREE.Group(); // 銀河の円盤（背景の天の川と同じ向き）
+    tilt.quaternion.copy(GAL.q);
+    tilt.position.copy(GAL.c).multiplyScalar(26000);
     L.group.add(tilt);
     const r = rng(2024);
     const pos = [], col = [];
@@ -247,18 +312,40 @@ export function createScaleView(stage, el) {
         col.push(b * 0.8, b * 0.9, b);
       }
     }
-    const disk = points(pos, col, 1.5, 0.95);
+    // 点は細かい星のきらめきとして、少なく・うすく残す。主役は下の「中心が光る円盤」
+    const n = 9000 * 3;
+    const disk = points(pos.slice(0, n), col.slice(0, n), 1.2, 0.35);
     tilt.add(disk);
-    L.mats.push([disk.material, 0.95]);
+    L.mats.push([disk.material, 0.35]);
+    const R_IMG = 55000;
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(R_IMG * 2, R_IMG * 2),
+      new THREE.MeshBasicMaterial({
+        map: galaxyDiskTexture(1024, R_IMG), transparent: true, opacity: 1, side: THREE.DoubleSide,
+        depthWrite: false, blending: THREE.AdditiveBlending,
+      })
+    );
+    plate.rotation.x = -Math.PI / 2; // 画像の (x, y) を銀河面の (x, z) に
+    plate.frustumCulled = false;
+    tilt.add(plate);
+    L.mats.push([plate.material, 1]);
+    // 中心のふくらみ（横から見ても光って見えるよう、いつも正面を向く光）
+    const bulge = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture('rgba(255,245,220,1)', 'rgba(255,200,130,0.4)', 128), transparent: true,
+      depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75,
+    }));
+    bulge.scale.set(16000, 16000, 1);
+    tilt.add(bulge);
+    L.mats.push([bulge.material, 0.75]);
     addMarker({ at: new THREE.Vector3(), unitKm: KM_PER_LY, range: [16.4, 17.0, 19.3, 19.8], text: 'わたしたちの太陽系', cls: 'tag you', color: 0xffe59a, size: 4 });
-    addMarker({ at: new THREE.Vector3(26000, 0, 0), unitKm: KM_PER_LY, range: [17.4, 17.9, 19.0, 19.5], text: '銀河系の中心', cls: 'tag mini', size: 0, labelY: -8 });
-    addMarker({ at: new THREE.Vector3(26000, 30000, -20000), unitKm: KM_PER_LY, range: [17.5, 18.0, 19.2, 19.7], text: '銀河系（直径 約10万光年・恒星 約2000億個）', cls: 'tag', size: 0 });
+    addMarker({ at: GAL.c.clone().multiplyScalar(26000), unitKm: KM_PER_LY, range: [17.4, 17.9, 19.0, 19.5], text: '銀河系の中心', cls: 'tag mini', size: 0, labelY: -8 });
+    addMarker({ at: GAL.c.clone().multiplyScalar(26000).addScaledVector(new THREE.Vector3(0, 1, 0).addScaledVector(GAL.n, -GAL.n.y).normalize(), 50000), unitKm: KM_PER_LY, range: [17.5, 18.0, 19.2, 19.7], text: '銀河系（直径 約10万光年・恒星 約2000億個）', cls: 'tag', size: 0 });
   }
 
   // ---------- 6. となりの銀河（単位：100万光年） ----------
   const spiral = galaxyTexture(2, 0.5);
   const spiral2 = galaxyTexture(3, 0.8);
-  addMarker({ at: new THREE.Vector3(0.026, 0, 0), unitKm: MLY, range: [20.2, 20.8, 21.3, 21.8], text: '銀河系', cls: 'tag you', color: 0xffffff, size: 16, tex: spiral2 });
+  addMarker({ at: GAL.c.clone().multiplyScalar(0.026), unitKm: MLY, range: [20.2, 20.8, 21.3, 21.8], text: '銀河系', cls: 'tag you', color: 0xffffff, size: 16, tex: spiral2 });
   for (const g of GALAXIES) {
     const p = A.equatorialToWorld(g.ra * 15, g.dec);
     addMarker({
@@ -351,6 +438,8 @@ export function createScaleView(stage, el) {
     // 背景の星は、銀河系の外へ出たら消える
     backdrop.material.opacity = 1 - smooth(16.8, 17.8, z);
     backdrop.visible = z < 17.8;
+    milkyWay.material.opacity = 0.85 * (1 - smooth(16.8, 17.8, z));
+    milkyWay.visible = z < 17.8;
     stage.requestRender();
   }
 
@@ -366,5 +455,101 @@ export function createScaleView(stage, el) {
     else view.shift.y = -(box.bottom - info.top) / 2; // 枠は下：絵を上へ
   };
 
-  return { view, update, controls };
+  // ---------- 銀河系を見る角度 ----------
+  // 銀河面は、はじめの見方で天の川が画面の下を横切る向きにしてある。そのままだと z=18 の銀河系は寝た円盤になるので、
+  // 銀河系を見るときは、銀河面のほぼ真上（GAL.n の側、6° だけ傾ける）から見おろす。直す前（v0.13.0）とほぼ同じ見え方
+  const GAL_VIEW = (() => {
+    const s = new THREE.Spherical().setFromVector3(GAL.n);
+    return { theta: s.theta, phi: s.phi + 6 * RAD };
+  })();
+  const GALAXY_Z = [17.3, 19.0]; // この広さへボタンで行くときは、銀河系を見る角度へ回す
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // -π〜π
+  const lerpAngle = (a, b, t) => a + wrap(b - a) * t;
+  const sph = new THREE.Spherical();
+  function setCamera(r, phi, theta) {
+    sph.set(r, phi, theta);
+    camera.position.setFromSpherical(sph);
+    camera.lookAt(0, 0, 0);
+    controls.update();
+    stage.requestRender();
+  }
+
+  // ---------- 旅の間のカメラ ----------
+  // 「宇宙の旅に出る」の間、広さ z に合わせて、カメラが回り込みながら角度を変える。
+  // 手でドラッグしたら、その旅の残りは本人の操作にまかせる。
+  // 角度は「出発したときの向き」からのずれ（az）と、真上からの角度（polar）。z の点の間はなめらかにつなぐ。
+  // 銀河系のあたり（z≒17〜19.5）では、上の「銀河系を見る角度」へ寄せる
+  const CAM_KEYS = [
+    // [z, 横に回る角度（度）, 真上からの角度（度）]
+    [4.3, 0, 66],
+    [6.0, 35, 58], // 月の通り道を少し上から
+    [8.5, 70, 38], // 太陽系の内側：上から見おろす
+    [10.5, 110, 48],
+    [13.0, 140, 72], // 太陽系のはて：横から
+    [15.8, 165, 78], // 星座の星：横から回り込む（星座がくずれて見える）
+    [18.0, 180, 48], // 銀河系：円盤をほぼ真上から（ここでは GAL_VIEW に寄せる）
+    [20.0, 230, 60],
+    [22.0, 280, 70],
+    [23.85, 320, 66],
+  ];
+  function camKey(z) {
+    if (z <= CAM_KEYS[0][0]) return [CAM_KEYS[0][1], CAM_KEYS[0][2]];
+    for (let i = 1; i < CAM_KEYS.length; i++) {
+      const [z1, a1, p1] = CAM_KEYS[i];
+      const [z0, a0, p0] = CAM_KEYS[i - 1];
+      if (z <= z1) {
+        let t = (z - z0) / (z1 - z0);
+        t = t * t * (3 - 2 * t);
+        return [a0 + (a1 - a0) * t, p0 + (p1 - p0) * t];
+      }
+    }
+    const k = CAM_KEYS[CAM_KEYS.length - 1];
+    return [k[1], k[2]];
+  }
+  const journey = { on: false, user: false, az0: 0, polar0: 0, dist: 0, z0: 0 };
+  // ボタンで銀河系へ行くときの、カメラの回し方
+  const aim = { on: false, user: false, theta0: 0, phi0: 0, dist: 0 };
+  controls.addEventListener('start', () => {
+    if (journey.on) journey.user = true;
+    if (aim.on) aim.user = true;
+  });
+  function startJourney(z) {
+    sph.setFromVector3(camera.position);
+    Object.assign(journey, { on: true, user: false, az0: sph.theta, polar0: sph.phi, dist: sph.radius, z0: z });
+  }
+  function endJourney() { journey.on = false; aim.on = false; }
+  function journeyCamera(z) {
+    if (!journey.on || journey.user) return;
+    const [a, p] = camKey(z);
+    const [a0] = camKey(journey.z0);
+    // 出発したときの角度から、最初の 1.0 の間に、決めた道へなめらかに移る
+    const w = smooth(journey.z0, journey.z0 + 1.0, z);
+    let polar = journey.polar0 + (p * RAD - journey.polar0) * w;
+    let theta = journey.az0 + (a - a0) * RAD;
+    // 銀河系のあたりでは、銀河系を見る角度へ寄せる（どこから旅を始めても、z=18 では同じ見え方）
+    const g = band(z, [16.6, 17.6, 18.8, 19.8]);
+    polar += (GAL_VIEW.phi - polar) * g;
+    theta = lerpAngle(theta, GAL_VIEW.theta, g);
+    setCamera(journey.dist, polar, theta);
+  }
+  /** ボタンで広さ z へ行くとき：銀河系なら、その角度へ回し始める（回すのは aimCamera）。ほかの広さでは角度を変えない */
+  function startAim(z) {
+    aim.on = false;
+    if (z < GALAXY_Z[0] || z > GALAXY_Z[1]) return;
+    sph.setFromVector3(camera.position);
+    Object.assign(aim, { on: true, user: false, theta0: sph.theta, phi0: sph.phi, dist: sph.radius });
+  }
+  /** e：移動の進み具合（0〜1） */
+  function aimCamera(e) {
+    if (!aim.on || aim.user) return;
+    setCamera(aim.dist, aim.phi0 + (GAL_VIEW.phi - aim.phi0) * e, lerpAngle(aim.theta0, GAL_VIEW.theta, e));
+    if (e >= 1) aim.on = false;
+  }
+  /** URL などで、はじめから銀河系の広さで開いたとき：すぐその角度にする */
+  function aimNow(z) {
+    if (z < GALAXY_Z[0] || z > GALAXY_Z[1]) return;
+    setCamera(camera.position.length(), GAL_VIEW.phi, GAL_VIEW.theta);
+  }
+
+  return { view, update, controls, startJourney, endJourney, journeyCamera, startAim, aimCamera, aimNow };
 }
