@@ -1,12 +1,12 @@
 // 神目線（宇宙から見る）：太陽・公転軌道・自転する地球・「あなた」・時刻帯
-import { makeLabel, setText } from '../renderer.js?v=0.18.0';
-import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.18.0';
-import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.18.0';
-import { createSpaceStars } from '../objects/sky.js?v=0.18.0';
-import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.18.0';
-import * as A from '../astro.js?v=0.18.0';
-import { getPlace } from '../state.js?v=0.18.0';
-import { pickLabels, labelSize, labelPrio, pinOffset } from '../objects/declutter.js?v=0.18.0';
+import { makeLabel, setText } from '../renderer.js?v=0.19.0';
+import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.19.0';
+import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.19.0';
+import { createSpaceStars } from '../objects/sky.js?v=0.19.0';
+import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.19.0';
+import * as A from '../astro.js?v=0.19.0';
+import { getPlace } from '../state.js?v=0.19.0';
+import { pickLabels, labelSize, labelPrio, pinOffset } from '../objects/declutter.js?v=0.19.0';
 
 const THREE = window.THREE;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);

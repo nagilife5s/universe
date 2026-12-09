@@ -8,7 +8,7 @@
 // 生成の絵は星の並びと少しずれるので、星座ごとに補正できる（アプリの画面で星と線に重ねて見て決める）：
 //   scale … 大きさ（1 = 下絵どおり）   rot … 回す角度（度。反時計回りが＋）
 //   dx, dy … ずらす量（1024px の下絵でのピクセル。右・下が＋）
-import { eqVec } from './stars.js?v=0.18.0';
+import { eqVec } from './stars.js?v=0.19.0';
 
 export const ART_IMAGE_BASE = 1024; // 位置合わせの値は、この大きさの下絵でのピクセル
 export const ART_IMAGES = {

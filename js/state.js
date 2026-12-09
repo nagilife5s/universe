@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.18.0';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.19.0';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -180,4 +180,14 @@ export function speedInfo(mode, speed) {
   const r = RATES[mode] || RATES.diurnal;
   const w = RATE_WORDS[mode] || RATE_WORDS.diurnal;
   return { level: i, name: SPEED_NAMES[i], rate: r[i], words: '1秒で' + w[i] };
+}
+
+/**
+ * はじめに出す絵。スマホのようなせまい画面（幅 700px 未満の縦向き、高さ 520px 未満の横向き）は、
+ * 2つならべると絵が小さくなりすぎるので、神目線だけから始める（上の「出す絵」で変えられる）
+ */
+export function startPanes(width, height) {
+  if (width < 700) return 'god';
+  if (width > height && height < 520) return 'god';
+  return 'both';
 }

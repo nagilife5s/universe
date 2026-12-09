@@ -1,5 +1,5 @@
 // 金星の公転（再生で、地球と金星の両方を回す）。計算だけ（画面を使わないのでテストできる）
-import * as A from '../astro.js?v=0.18.0';
+import * as A from '../astro.js?v=0.19.0';
 
 export const VENUS_YEAR = 224.7; // 金星の公転周期（日）
 export const EARTH_YEAR = 365.25;

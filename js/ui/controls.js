@@ -1,13 +1,13 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen, SPEEDS, PLAY_WHAT, speedInfo, speedLevel } from '../state.js?v=0.18.0';
-import { derive } from '../derive.js?v=0.18.0';
-import { TRACKS } from '../data/stars.js?v=0.18.0';
-import * as A from '../astro.js?v=0.18.0';
-import { registry } from '../modes/kit.js?v=0.18.0';
-import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.18.0';
-import { keyAction, sticksClash } from './keys.js?v=0.18.0';
-import { venusAdvance } from '../modes/venus-orbit.js?v=0.18.0';
-import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.18.0';
+import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen, SPEEDS, PLAY_WHAT, speedInfo, speedLevel } from '../state.js?v=0.19.0';
+import { derive } from '../derive.js?v=0.19.0';
+import { TRACKS } from '../data/stars.js?v=0.19.0';
+import * as A from '../astro.js?v=0.19.0';
+import { registry } from '../modes/kit.js?v=0.19.0';
+import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.19.0';
+import { keyAction, sticksClash } from './keys.js?v=0.19.0';
+import { venusAdvance } from '../modes/venus-orbit.js?v=0.19.0';
+import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.19.0';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
