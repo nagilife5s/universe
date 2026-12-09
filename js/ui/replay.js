@@ -7,7 +7,7 @@ export const REPLAY_KEYS = {
   annual: ['T'], // 日付
   season: ['T'], // 日付
   moon: ['moonPhase', 'T'], // 月の位置（と日付）
-  venus: ['venusAngle'], // 金星の位置
+  venus: ['venusAngle', 'T', 'facing'], // 金星の位置・日付（地球の位置）・見ている空
 };
 
 /** 再生を始める直前の状態を覚える（再生で動かないモードでは null） */

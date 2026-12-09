@@ -1,28 +1,30 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.17.1';
-import { PROBLEMS } from '../js/data/problems.js?v=0.17.1';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.17.1';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.17.1';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.17.1';
-import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.17.1';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.17.1';
-import { derive, getTracked } from '../js/derive.js?v=0.17.1';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.17.1';
-import * as A from '../js/astro.js?v=0.17.1';
-import * as C from '../js/data/cosmos.js?v=0.17.1';
-import { insetPlan } from '../js/ui/inset.js?v=0.17.1';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.17.1';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.17.1';
-import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.17.1';
-import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.17.1';
-import * as L from '../js/views/look.js?v=0.17.1';
-import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.17.1';
-import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.17.1';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.17.1';
-import { SPEEDS, SPEED_NAMES, PLAY_WHAT, speedInfo, speedLevel } from '../js/state.js?v=0.17.1';
-import { labelPrio, pinOffset } from '../js/objects/declutter.js?v=0.17.1';
-import { SMALL_STARS } from '../js/data/stars.js?v=0.17.1';
-import { keyAction, sticksClash } from '../js/ui/keys.js?v=0.17.1';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.18.0';
+import { PROBLEMS } from '../js/data/problems.js?v=0.18.0';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.18.0';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.18.0';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.18.0';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.18.0';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.18.0';
+import { derive, getTracked } from '../js/derive.js?v=0.18.0';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.18.0';
+import * as A from '../js/astro.js?v=0.18.0';
+import * as C from '../js/data/cosmos.js?v=0.18.0';
+import { insetPlan } from '../js/ui/inset.js?v=0.18.0';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.18.0';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.18.0';
+import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.18.0';
+import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.18.0';
+import * as L from '../js/views/look.js?v=0.18.0';
+import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.18.0';
+import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.18.0';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.18.0';
+import { SPEEDS, SPEED_NAMES, PLAY_WHAT, speedInfo, speedLevel } from '../js/state.js?v=0.18.0';
+import { labelPrio, pinOffset } from '../js/objects/declutter.js?v=0.18.0';
+import { SMALL_STARS } from '../js/data/stars.js?v=0.18.0';
+import { keyAction, sticksClash } from '../js/ui/keys.js?v=0.18.0';
+import { VENUS_DEG_PER_DAY, VENUS_SYNODIC, venusSky, venusSkyHours, venusAdvance } from '../js/modes/venus-orbit.js?v=0.18.0';
+import { REPLAY_KEYS } from '../js/ui/replay.js?v=0.18.0';
 
 export function runAppTests() {
   const results = [];
@@ -244,7 +246,7 @@ export function runAppTests() {
     snap = takeSnapshot(state);
     setState({ venusAngle: 20, T: A.makeT(3, 21, 5) });
     setState(restorePatch(snap));
-    ok('再生前：金星は金星の位置だけもどる（時刻はそのまま）', state.venusAngle === 316 && Math.abs(state.T - A.makeT(3, 21, 5)) < 1e-9);
+    ok('再生前：金星は、金星の位置と日時がもどる（再生で日付も進むので）', state.venusAngle === 316 && Math.abs(state.T - snap.values.T) < 1e-9 && state.facing === snap.values.facing);
     ok('再生前：宇宙の広さは対象外（「地球にもどる」がある）', takeSnapshot({ mode: 'scale' }) === null && canRestore(null, state) === false);
     setState({ mode: 'diurnal', T: A.makeT(3, 21, 12) });
   }
@@ -546,7 +548,7 @@ export function runAppTests() {
     ok('速さ：どのモードも、段を上げるほど速い', ['diurnal', 'annual', 'season', 'moon', 'venus'].every((m) => SPEEDS.every((v, i) => i === 0 || speedInfo(m, v).rate > speedInfo(m, SPEEDS[i - 1]).rate)));
     ok('速さ：いまの速さを言葉で言う（日周のふつう = 1秒で1時間、年周のふつう = 1秒で3日）', speedInfo('diurnal', 60).words === '1秒で1時間' && speedInfo('annual', 60).words === '1秒で3日' && speedInfo('diurnal', 60).rate === 60 && speedInfo('annual', 60).rate === 3);
     ok('速さ：半端な値は、いちばん近い段にする', speedLevel(0) === 0 && speedLevel(9999) === 4 && speedLevel(50) === 2);
-    ok('再生で進むもの：モードごとに1つ（日周 = 時刻、年周・季節 = 日付、月・金星は時計が進まない）', MODES.every((m) => PLAY_WHAT[m]) && PLAY_WHAT.diurnal.clock === 'time' && PLAY_WHAT.annual.clock === 'date' && PLAY_WHAT.season.clock === 'date' && PLAY_WHAT.moon.clock === null);
+    ok('再生で進むもの：モードごとに1つ（日周 = 時刻、年周・季節・金星 = 日付、月は時計が進まない）', MODES.every((m) => PLAY_WHAT[m]) && PLAY_WHAT.diurnal.clock === 'time' && PLAY_WHAT.annual.clock === 'date' && PLAY_WHAT.season.clock === 'date' && PLAY_WHAT.moon.clock === null && PLAY_WHAT.venus.clock === 'date');
   }
 
   // --- v0.17.1：神目線の札・星の名前・こぐま座・キーボード・目もり ---
@@ -570,6 +572,34 @@ export function runAppTests() {
     ok('キーボード：スペース = 再生・止める、← → = 1つ送る', keyAction(' ') === 'play' && keyAction('ArrowRight', 'BODY') === 'fwd' && keyAction('ArrowLeft', 'BUTTON') === 'back' && keyAction('a') === null);
     ok('キーボード：問題をえらぶ所や、スライダーの ← → は、そこの動きを優先する', keyAction(' ', 'SELECT') === null && keyAction('ArrowRight', 'INPUT', 'range') === null && keyAction(' ', 'INPUT', 'range') === 'play' && keyAction('ArrowLeft', 'SELECT') === null);
     ok('目もり：左どなりと重なる文字が分かる', JSON.stringify(sticksClash([{ x: 0, w: 60 }, { x: 50, w: 60 }, { x: 200, w: 60 }])) === '[false,true,false]');
+  }
+
+  // --- v0.18.0：金星の再生で、地球と金星の両方が公転する ---
+  {
+    ok('金星の公転：地球とのならびが元にもどるまで約584日', Math.abs(VENUS_SYNODIC - 584) < 1.5 && VENUS_DEG_PER_DAY > 0.6 && VENUS_DEG_PER_DAY < 0.63);
+    ok('金星の公転：よいの明星（316°）は夕方、明けの明星（44°）は明け方、内合・外合のそばは見えない', venusSky(316) === 'evening' && venusSky(44) === 'morning' && venusSky(0) === null && venusSky(180) === null);
+    const st = { venusAngle: 316, T: A.makeT(3, 21, 18.5), facing: 'W' };
+    const a10 = venusAdvance(st, 10, 35);
+    ok('金星の公転：10日進めると、日付が10日進み、金星は地球を約6°追いこす', Math.floor(a10.T) === Math.floor(st.T) + 10 && Math.abs(A.norm180(a10.venusAngle - 316) - 10 * VENUS_DEG_PER_DAY) < 1e-9 && a10.facing === 'W');
+    ok('金星の公転：よいの明星の間は、その日の日の入りの30分後の西の空', Math.abs((a10.T - Math.floor(a10.T)) * 24 - venusSkyHours('evening', a10.T, 35)) < 1e-6);
+    // 1めぐり：よい → 見えない（内合）→ 明け → 見えない（外合）→ よい
+    let cur = { ...st };
+    const seen = [];
+    for (let i = 0; i < 600; i++) {
+      cur = { ...cur, ...venusAdvance(cur, 1, 35) };
+      const sky = venusSky(cur.venusAngle) || 'none';
+      if (seen[seen.length - 1] !== sky) seen.push(sky);
+    }
+    ok('金星の公転：1めぐりで、よい → 見えない → 明け → 見えない → よい の順', seen.join('>') === 'evening>none>morning>none>evening', seen.join('>'));
+    const m = venusAdvance({ venusAngle: 30, T: A.makeT(5, 1, 18.5), facing: 'W' }, 1, 35);
+    ok('金星の公転：明けの明星になったら、明け方の東の空へ切りかえる', m.facing === 'E' && (m.T - Math.floor(m.T)) * 24 < 6);
+    const near = venusAdvance({ venusAngle: 358, T: A.makeT(5, 1, 18.5), facing: 'W' }, 1, 35);
+    ok('金星の公転：太陽に近くて見えない間は、それまで見ていた側の空のまま', venusSky(near.venusAngle) === null && near.facing === 'W');
+    const back = venusAdvance(venusAdvance(st, 5, 35), -5, 35);
+    ok('金星の公転：5日進めて5日もどすと、元の位置・元の日時', Math.abs(back.venusAngle - 316) < 1e-9 && Math.abs(back.T - venusAdvance(st, 0, 35).T) < 1e-9);
+    ok('金星の公転：白夜の場所では、時刻はそのまま日付だけ進める', (() => { const p = venusAdvance({ venusAngle: 316, T: A.makeT(6, 21, 12), facing: 'W' }, 3, 90); return !('facing' in p) && Math.abs(p.T - (A.makeT(6, 21, 12) + 3)) < 1e-9; })());
+    ok('金星：神目線は「地球を手前」の見方。問題は真上から（地球が下）', MODE_CAM.venus === 'venus' && PROBLEMS.filter((p) => p.mode === 'venus').every((p) => p.cam === 'venusTop'));
+    ok('金星：「再生前にもどす」は、金星の位置・日時・向きをもどす', REPLAY_KEYS.venus.join() === 'venusAngle,T,facing');
   }
 
   return results;

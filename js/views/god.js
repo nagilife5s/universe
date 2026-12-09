@@ -1,15 +1,16 @@
 // 神目線（宇宙から見る）：太陽・公転軌道・自転する地球・「あなた」・時刻帯
-import { makeLabel, setText } from '../renderer.js?v=0.17.1';
-import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.17.1';
-import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.17.1';
-import { createSpaceStars } from '../objects/sky.js?v=0.17.1';
-import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.17.1';
-import * as A from '../astro.js?v=0.17.1';
-import { getPlace } from '../state.js?v=0.17.1';
-import { pickLabels, labelSize, labelPrio, pinOffset } from '../objects/declutter.js?v=0.17.1';
+import { makeLabel, setText } from '../renderer.js?v=0.18.0';
+import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.18.0';
+import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.18.0';
+import { createSpaceStars } from '../objects/sky.js?v=0.18.0';
+import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.18.0';
+import * as A from '../astro.js?v=0.18.0';
+import { getPlace } from '../state.js?v=0.18.0';
+import { pickLabels, labelSize, labelPrio, pinOffset } from '../objects/declutter.js?v=0.18.0';
 
 const THREE = window.THREE;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
+const VENUS_AIM = ORBIT_R * 0.2; // 金星のモードで、見るまん中を太陽から地球の側へずらす長さ
 
 export function createGodView(stage, el) {
   const view = stage.addView(el, { background: 0x060a1f });
@@ -125,6 +126,11 @@ export function createGodView(stage, el) {
     if (k === 'earthTop') return { target: E, pos: E.clone().addScaledVector(yAxis, 30).addScaledVector(q, 0.05) };
     if (k === 'moon') return { target: E, pos: E.clone().addScaledVector(yAxis, 58).addScaledVector(q, 0.1) }; // 月の通り道まで入る高さ
     if (k === 'wide') return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 150 / wideFit, 215 / wideFit) }; // 黄道十二星座まで入る広さ
+    // 金星のモード：地球を手前に置き、地球の後ろのななめ上から太陽の方を見る（太陽の左 = よいの明星、右 = 明けの明星）
+    const e = E.clone().setY(0).normalize();
+    // （見るまん中を、太陽から少し地球の側へずらす。手前の地球と、その下の札が画面に入るように）
+    if (k === 'venus') return { target: e.clone().multiplyScalar(VENUS_AIM), pos: new THREE.Vector3(e.x * (150 + VENUS_AIM), 105, e.z * (150 + VENUS_AIM)) };
+    if (k === 'venusTop') return { target: e.clone().multiplyScalar(VENUS_AIM), pos: new THREE.Vector3(e.x * (VENUS_AIM + 2), 225, e.z * (VENUS_AIM + 2)) }; // 真上から。地球が下
     if (k === 'allTop') return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 215, 0.2) };
     return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 95, 150) };
   }
@@ -184,7 +190,7 @@ export function createGodView(stage, el) {
   // 自分で回したら「真上から」ではなくなる
   controls.addEventListener('start', () => {
     if (kind.endsWith('Top')) {
-      kind = scopeOf(kind);
+      kind = kind === 'venusTop' ? 'venus' : scopeOf(kind);
       onCamera();
     }
   });
@@ -207,6 +213,13 @@ export function createGodView(stage, el) {
       off.applyAxisAngle(yAxis, (A.norm180(d.lambda - lastLambda) * Math.PI) / 180);
       controls.target.copy(E);
       camera.position.copy(E).add(off);
+      controls.update();
+    }
+    // 金星のモード：地球がいつも手前に来るよう、太陽のまわりを一緒に回る（自分で回した向きは、そのまま保つ）
+    if (kind.startsWith('venus') && lastLambda !== null && !cancelTween) {
+      const turn = (A.norm180(d.lambda - lastLambda) * Math.PI) / 180;
+      camera.position.applyAxisAngle(yAxis, turn);
+      controls.target.applyAxisAngle(yAxis, turn);
       controls.update();
     }
     lastLambda = d.lambda;
@@ -289,11 +302,11 @@ export function createGodView(stage, el) {
   scene.add(sunLabel);
   scene.add(earthLabel);
   pin(sunLabel, sun.position, SUN_R, -1);
-  pin(earthLabel, earth.position, EARTH_R, -1);
+  pin(earthLabel, earth.position, () => (flags.farBands ? 15 : EARTH_R), -1); // 金星のモードでは、まわりの「真夜中」などの札の外へ
   function placePins() {
     camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
     for (const p of pins) {
-      const off = pinOffset(p.radius, camera.position.distanceTo(p.center), camera.fov, view.rect.h);
+      const off = pinOffset(typeof p.radius === 'function' ? p.radius() : p.radius, camera.position.distanceTo(p.center), camera.fov, view.rect.h);
       p.label.position.copy(p.center).addScaledVector(camUp, p.side * off);
     }
   }

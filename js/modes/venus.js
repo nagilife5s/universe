@@ -1,10 +1,11 @@
 // 金星のモード：内惑星の見え方。位置によって、形と大きさ、見える時間と方角が変わる
-import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.17.1';
-import { plainTexture, glowTexture } from '../objects/textures.js?v=0.17.1';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.17.1';
-import { ORBIT_R, DOME_R } from '../constants.js?v=0.17.1';
-import { state, setState, getPlace } from '../state.js?v=0.17.1';
-import * as A from '../astro.js?v=0.17.1';
+import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.18.0';
+import { plainTexture, glowTexture } from '../objects/textures.js?v=0.18.0';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.18.0';
+import { ORBIT_R, DOME_R } from '../constants.js?v=0.18.0';
+import { state, setState, getPlace } from '../state.js?v=0.18.0';
+import * as A from '../astro.js?v=0.18.0';
+import { VENUS_HIDE_ELONG } from './venus-orbit.js?v=0.18.0';
 
 const THREE = window.THREE;
 const VENUS_R = ORBIT_R * A.VENUS_A;
@@ -13,7 +14,7 @@ const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 /** 見え方を言葉にする */
 function describe(v) {
   const e = Math.abs(v.elong);
-  if (e < 8) return { name: '見えない', when: '太陽に近くて見えない', sky: null };
+  if (e < VENUS_HIDE_ELONG) return { name: '見えない', when: '太陽に近くて見えない', sky: null };
   return v.elong > 0
     ? { name: 'よいの明星', when: '夕方・西の空', sky: 'evening' }
     : { name: '明けの明星', when: '明け方・東の空', sky: 'morning' };
@@ -52,6 +53,7 @@ export function createVenusMode({ god, human }) {
   hVenus.renderOrder = 3;
   human.scene.add(hVenus);
   const hLabel = kit.make('金星', 'tag mini star mark', human.scene);
+  const nearNote = document.getElementById('venus-note');
 
   // ---------- 説明の枠に出す絵（見える形と大きさ） ----------
   const pic = document.createElement('canvas');
@@ -60,7 +62,10 @@ export function createVenusMode({ god, human }) {
   function update(st, d, active) {
     gGroup.visible = hVenus.visible = active;
     kit.setActive(active);
-    if (!active) return;
+    if (!active) {
+      if (!nearNote.hidden) nearNote.hidden = true;
+      return;
+    }
     const labelsOn = !st.hidden.labels;
     const angle = A.norm360(st.venusAngle);
     const v = A.venusView(angle);
@@ -84,9 +89,11 @@ export function createVenusMode({ god, human }) {
     // --- 人目線 ---
     const p = A.eclipticAltAz(d.lambda + v.elong, 0, d.T, d.lat);
     const below = p.alt <= 0 && !!st.under; // 地面を透かしているときは、地平線の下の金星も、うすく出す
-    const seen = (p.alt > 0 || below) && Math.abs(v.elong) >= 8 && !st.hidden.human;
+    const seen = (p.alt > 0 || below) && Math.abs(v.elong) >= VENUS_HIDE_ELONG && !st.hidden.human;
     human.setTarget('金星', p.az, seen && !below ? p.alt : -1); // 画面の外にあるとき「金星は右 →」を出す
     hVenus.visible = seen;
+    // 太陽に近くて見えない間の一言（再生していると、金星が空から消える時期があるので）
+    nearNote.hidden = !(Math.abs(v.elong) < VENUS_HIDE_ELONG && !st.hidden.human && !st.hidden.inset);
     hLabel.visible = seen && labelsOn;
     if (seen) {
       hVenus.position.copy(human.domePoint(p.az, p.alt, DOME_R * 0.99));

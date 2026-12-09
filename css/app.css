@@ -385,6 +385,13 @@ body.holding #look-hint { pointer-events: none; }
   font-size: calc(13px * var(--s)); font-weight: 700; color: #04241a; background: rgba(73, 217, 177, 0.92); border-radius: 999px; padding: 1px 12px;
 }
 body.cover-human #facing-now, body.off-hdirs #facing-now { display: none; }
+/* 金星が太陽に近くて見えない間の一言（人目線のまん中） */
+#venus-note {
+  position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none; white-space: nowrap;
+  font-size: calc(15px * var(--s)); color: #ffe59a; background: rgba(8, 12, 40, 0.82); border: 1.5px solid rgba(255, 229, 154, 0.6); border-radius: 12px; padding: 4px 14px;
+}
+#venus-note b { font-weight: 800; }
+body.cover-human #venus-note { display: none; }
 /* はじめて人目線をドラッグするまで出す一言 */
 #drag-hint {
   position: absolute; left: 50%; bottom: calc(34px * var(--s)); transform: translateX(-50%); z-index: 3; pointer-events: none; white-space: nowrap;

@@ -1,12 +1,13 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen, SPEEDS, PLAY_WHAT, speedInfo, speedLevel } from '../state.js?v=0.17.1';
-import { derive } from '../derive.js?v=0.17.1';
-import { TRACKS } from '../data/stars.js?v=0.17.1';
-import * as A from '../astro.js?v=0.17.1';
-import { registry } from '../modes/kit.js?v=0.17.1';
-import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.17.1';
-import { keyAction, sticksClash } from './keys.js?v=0.17.1';
-import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.17.1';
+import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen, SPEEDS, PLAY_WHAT, speedInfo, speedLevel } from '../state.js?v=0.18.0';
+import { derive } from '../derive.js?v=0.18.0';
+import { TRACKS } from '../data/stars.js?v=0.18.0';
+import * as A from '../astro.js?v=0.18.0';
+import { registry } from '../modes/kit.js?v=0.18.0';
+import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.18.0';
+import { keyAction, sticksClash } from './keys.js?v=0.18.0';
+import { venusAdvance } from '../modes/venus-orbit.js?v=0.18.0';
+import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.18.0';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
@@ -16,9 +17,8 @@ const hm = (hours) => {
 };
 const deg = (v) => v.toFixed(1) + '°';
 
-// 再生で1日ぶんに動く角度：月は太陽に対して約12.2°、金星は地球に対して約0.62°（地球を追いこしていく）
+// 再生で1日ぶんに動く角度：月は太陽に対して約12.2°
 const MOON_DEG_PER_DAY = 360 / 29.53;
-const VENUS_DEG_PER_DAY = 360 / 224.7 - 360 / 365.25;
 
 export function setupControls({ stage, god, human }) {
   const time = $('time');
@@ -78,7 +78,7 @@ export function setupControls({ stage, god, human }) {
     const m = state.mode;
     if (m === 'annual' || m === 'season') $(dir > 0 ? 'btn-month-fwd' : 'btn-month-back').click();
     else if (m === 'moon') setState({ moonPhase: A.norm360(state.moonPhase + dir * MOON_DEG_PER_DAY), T: state.T + dir, playing: false });
-    else if (m === 'venus') setState({ venusAngle: A.norm360(state.venusAngle + dir * 5), playing: false });
+    else if (m === 'venus') setState({ ...venusAdvance(state, dir * 5, PLACES[state.place].lat), playing: false }); // 5日ずつ
     else stepHour(dir);
   });
   $('btn-numbers').addEventListener('click', () => setShow({ numbers: !numbersOpen(state) }));
@@ -149,7 +149,12 @@ export function setupControls({ stage, god, human }) {
         } else if (m === 'moon') {
           setState({ moonPhase: (state.moonPhase + dt * speedInfo(m, state.speed).rate * MOON_DEG_PER_DAY) % 360 });
         } else if (m === 'venus') {
-          setState({ venusAngle: (state.venusAngle + dt * speedInfo(m, state.speed).rate * VENUS_DEG_PER_DAY) % 360 });
+          // 日付を1日ずつ進める：地球も金星も公転する。人目線は、金星が見える側の空（夕方・明け方）に合わせる
+          days += dt * speedInfo(m, state.speed).rate;
+          if (days >= 1) {
+            setState(venusAdvance(state, Math.floor(days), PLACES[state.place].lat));
+            days -= Math.floor(days);
+          }
         } else {
           setState({ T: state.T + (dt * speedInfo(m, state.speed).rate) / 1440 });
         }
@@ -243,8 +248,11 @@ export function setupControls({ stage, god, human }) {
   for (const b of camButtons) {
     b.addEventListener('click', () => {
       const kind = b.dataset.cam;
-      if (kind === 'top') god.jump(god.getScope() + (god.isTop() ? '' : 'Top'));
-      else god.jump(kind);
+      // 金星のモードの「全体」は、地球を手前に置いた見方（真上からでも、地球が下）
+      const wide = state.mode === 'venus' ? 'venus' : 'all';
+      const base = god.getScope() === 'earth' ? 'earth' : wide;
+      if (kind === 'top') god.jump(base + (god.isTop() ? '' : 'Top'));
+      else god.jump(kind === 'all' ? wide : kind);
       markCam();
     });
   }

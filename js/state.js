@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.17.1';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.18.0';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -13,7 +13,7 @@ export const PLACES = {
 export const MODES = ['diurnal', 'annual', 'season', 'moon', 'venus', 'scale'];
 export const HIDE_KEYS = ['human', 'numbers', 'labels', 'timeBands', 'clock', 'dirs', 'track', 'dayInfo', 'inset', 'moon'];
 // モードを開いたときの神目線の見方
-export const MODE_CAM = { diurnal: 'earth', annual: 'wide', season: 'all', moon: 'moon', venus: 'allTop' };
+export const MODE_CAM = { diurnal: 'earth', annual: 'wide', season: 'all', moon: 'moon', venus: 'venus' };
 // 「表示」メニューで、利用者がオン・オフできるもの（問題の「かくす」＝hidden とは別。両方オンのものだけ出る）
 //   text = 文字（「文字をかくす」でまとめて消すもの）
 export const SHOW_ITEMS = [
@@ -145,7 +145,7 @@ export const PLAY_WHAT = {
   annual: { text: '日付が進む', clock: 'date' },
   season: { text: '日付が進む', clock: 'date' },
   moon: { text: '月が動く', clock: null },
-  venus: { text: '金星が動く', clock: null },
+  venus: { text: '日付が進む', clock: 'date' }, // 地球と金星の両方が公転する（v0.18.0）
   scale: { text: '', clock: null },
 };
 // 1秒に進む量。日周 = 分、年周・季節 = 日、月 = 日（月が約12°動くのが1日）、金星 = 日
