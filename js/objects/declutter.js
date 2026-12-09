@@ -50,6 +50,32 @@ export function pinOffset(radius, dist, fovDeg, viewH, px = 20) {
   return radius + px * perPx;
 }
 
+/**
+ * 近すぎる点どうしを、min（px）だけ はなれるまで押し広げる。points は [{x, y}]（画面の px）。
+ * 地球のふちの近くでは、東西南北の丸がつぶれて重なるので、読める所まで広げるのに使う。
+ */
+export function spreadPoints(points, min, rounds = 4) {
+  const out = points.map((p) => ({ x: p.x, y: p.y }));
+  for (let r = 0; r < rounds; r++) {
+    let moved = false;
+    for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        let dx = out[j].x - out[i].x;
+        let dy = out[j].y - out[i].y;
+        let d = Math.hypot(dx, dy);
+        if (d >= min - 0.01) continue;
+        if (d < 1e-6) { dx = 0; dy = 1; d = 1; } // ぴったり重なったら、上下に分ける
+        const push = (min - Math.hypot(out[j].x - out[i].x, out[j].y - out[i].y)) / 2;
+        out[i].x -= (dx / d) * push; out[i].y -= (dy / d) * push;
+        out[j].x += (dx / d) * push; out[j].y += (dy / d) * push;
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return out;
+}
+
 let tmp = null;
 /** 3D の中の点 → 画面の px（見えない所なら null） */
 function toScreen(pos, camera, rect) {

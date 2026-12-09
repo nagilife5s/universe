@@ -1,10 +1,10 @@
 // 月のモード：月の位置と満ち欠け。日食・月食（月の通り道の傾き）
-import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.19.0';
-import { plainTexture } from '../objects/textures.js?v=0.19.0';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.19.0';
-import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.19.0';
-import { state, setState, getPlace } from '../state.js?v=0.19.0';
-import * as A from '../astro.js?v=0.19.0';
+import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.19.1';
+import { plainTexture } from '../objects/textures.js?v=0.19.1';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.19.1';
+import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.19.1';
+import { state, setState, getPlace } from '../state.js?v=0.19.1';
+import * as A from '../astro.js?v=0.19.1';
 
 const THREE = window.THREE;
 const MOON_ORBIT = 13; // 神目線での月の通り道の半径（実際よりずっと近くにかいている）

@@ -1,15 +1,18 @@
 // 神目線（宇宙から見る）：太陽・公転軌道・自転する地球・「あなた」・時刻帯
-import { makeLabel, setText } from '../renderer.js?v=0.19.0';
-import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.19.0';
-import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.19.0';
-import { createSpaceStars } from '../objects/sky.js?v=0.19.0';
-import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.19.0';
-import * as A from '../astro.js?v=0.19.0';
-import { getPlace } from '../state.js?v=0.19.0';
-import { pickLabels, labelSize, labelPrio, pinOffset } from '../objects/declutter.js?v=0.19.0';
+import { makeLabel, setText } from '../renderer.js?v=0.19.1';
+import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.19.1';
+import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.19.1';
+import { createSpaceStars } from '../objects/sky.js?v=0.19.1';
+import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.19.1';
+import * as A from '../astro.js?v=0.19.1';
+import { getPlace } from '../state.js?v=0.19.1';
+import { pickLabels, labelSize, labelPrio, pinOffset, spreadPoints } from '../objects/declutter.js?v=0.19.1';
 
 const THREE = window.THREE;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
+const DIR_REACH = 1.7; // 「あなた」から、東西南北の丸までの長さ
+const DIR_MIN_PX = 26; // 東西南北の丸どうしのまん中が、これより近づいたら押し広げる（丸は約22px）
+const YOU_LABEL_PX = 30; // 丸の半分（約11px）＋札の高さの半分（約13px）＋すきま
 const VENUS_AIM = ORBIT_R * 0.2; // 金星のモードで、見るまん中を太陽から地球の側へずらす長さ
 
 export function createGodView(stage, el) {
@@ -79,8 +82,8 @@ export function createGodView(stage, el) {
   head.position.y = 0.9;
   you.add(body, head);
   const youLabel = makeLabel('あなた', 'tag you');
-  youLabel.position.y = 3.1; // 東西南北の丸と重ならないよう、外へ離す
-  you.add(youLabel);
+  scene.add(youLabel); // 場所は毎コマ決める（下の pin。東西南北の丸に重ならない、画面の上へ）
+  const youCenter = new THREE.Vector3();
   earth.add(you);
   // あなたの東西南北（神目線の東西南北）
   const dirLabels = {};
@@ -243,11 +246,12 @@ export function createGodView(stage, el) {
     const north = new THREE.Vector3(-Math.sin(lat) * Math.cos(lon), Math.cos(lat), Math.sin(lat) * Math.sin(lon));
     const east = new THREE.Vector3(-Math.sin(lon), 0, -Math.cos(lon));
     const base = n.clone().multiplyScalar(EARTH_R * 1.04);
-    const reach = 1.7;
+    const reach = DIR_REACH;
     dirLabels['北'].position.copy(base).addScaledVector(north, reach);
     dirLabels['南'].position.copy(base).addScaledVector(north, -reach);
     dirLabels['東'].position.copy(base).addScaledVector(east, reach);
     dirLabels['西'].position.copy(base).addScaledVector(east, -reach);
+    for (const k in dirLabels) dirLabels[k].userData.base = dirLabels[k].position.clone(); // もとの場所（毎コマ、ここから広げ直す）
 
     // 時刻帯と太陽の光
     const s = v3(A.sunDirection(T));
@@ -279,6 +283,7 @@ export function createGodView(stage, el) {
   const tmpV = new THREE.Vector3();
   view.beforeRender = () => {
     you.getWorldPosition(tmpP);
+    youCenter.copy(tmpP);
     tmpN.copy(tmpP).sub(earth.position).normalize();
     const facing = tmpN.dot(tmpV.copy(tmpP).sub(camera.position).normalize()) < 0.15;
     const near = camera.position.distanceTo(earth.position) < 95;
@@ -296,25 +301,58 @@ export function createGodView(stage, el) {
   const pins = [];
   const camUp = new THREE.Vector3();
   /** label を、center（動く Vector3）にある半径 radius の天体の外へ出す。side = 1 で上、-1 で下 */
-  function pin(label, center, radius, side = 1) {
-    pins.push({ label, center, radius, side });
+  function pin(label, center, radius, side = 1, px = 20) {
+    pins.push({ label, center, radius, side, px });
   }
   scene.add(sunLabel);
   scene.add(earthLabel);
   pin(sunLabel, sun.position, SUN_R, -1);
+  // 「あなた」の札は、まわりの東西南北の丸（あなたから DIR_REACH はなれた所）の外へ。どの向きから見ても丸に重ならない
+  pin(youLabel, youCenter, () => DIR_REACH * earth.scale.x, 1, YOU_LABEL_PX);
   pin(earthLabel, earth.position, () => (flags.farBands ? 15 : EARTH_R), -1); // 金星のモードでは、まわりの「真夜中」などの札の外へ
   function placePins() {
     camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
     for (const p of pins) {
-      const off = pinOffset(typeof p.radius === 'function' ? p.radius() : p.radius, camera.position.distanceTo(p.center), camera.fov, view.rect.h);
+      const off = pinOffset(typeof p.radius === 'function' ? p.radius() : p.radius, camera.position.distanceTo(p.center), camera.fov, view.rect.h, p.px);
       p.label.position.copy(p.center).addScaledVector(camUp, p.side * off);
     }
   }
   // ---- 札が重なったら、優先の低い方を消す（人目線と同じ考え方。消すのは見た目だけ） ----
   const seen = [];
   const proj = new THREE.Vector3();
+  // 地球のふちの近くでは、東西南北の丸がつぶれて重なる。画面の上で、読める所まで押し広げる
+  const dirKeys = Object.keys(dirLabels);
+  const camRight = new THREE.Vector3();
+  const dirW = dirKeys.map(() => new THREE.Vector3());
+  function spreadDirs() {
+    if (!dirLabels[dirKeys[0]].visible || !dirLabels[dirKeys[0]].userData.base) return;
+    const { w, h } = view.rect;
+    earth.updateMatrixWorld();
+    const pts = dirKeys.map((k, i) => {
+      dirW[i].copy(dirLabels[k].userData.base).applyMatrix4(earth.matrixWorld);
+      proj.copy(dirW[i]).project(camera);
+      return { x: (proj.x * 0.5 + 0.5) * w, y: (0.5 - proj.y * 0.5) * h };
+    });
+    const el = dirLabels[dirKeys[0]].element;
+    const min = Math.max(DIR_MIN_PX, (el.offsetWidth || 22) + 4);
+    const to = spreadPoints(pts, min);
+    camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    dirKeys.forEach((k, i) => {
+      const dx = to[i].x - pts[i].x;
+      const dy = to[i].y - pts[i].y;
+      const l = dirLabels[k];
+      if (Math.abs(dx) + Math.abs(dy) < 0.01) {
+        l.position.copy(l.userData.base);
+        return;
+      }
+      const perPx = pinOffset(0, camera.position.distanceTo(dirW[i]), camera.fov, h, 1);
+      dirW[i].addScaledVector(camRight, dx * perPx).addScaledVector(camUp, -dy * perPx);
+      l.position.copy(earth.worldToLocal(dirW[i]));
+    });
+  }
   view.declutter = () => {
     placePins();
+    spreadDirs();
     seen.length = 0;
     scene.traverseVisible((o) => {
       if (o.isCSS2DObject) seen.push(o);

@@ -1,6 +1,6 @@
 // 「かざして見る」：スマホやタブレットを向けた方の空を、人目線に出す
 // 向きの計算は views/look.js、カメラは views/human.js。ここはボタン・許可・センサー
-import { state, setState, subscribe } from '../state.js?v=0.19.0';
+import { state, setState, subscribe } from '../state.js?v=0.19.1';
 
 /**
  * ボタンを出す端末か。Chromebook・パソコンは、センサーがあっても出さない

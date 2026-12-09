@@ -1,31 +1,32 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.19.0';
-import { PROBLEMS } from '../js/data/problems.js?v=0.19.0';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.19.0';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.19.0';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.19.0';
-import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.19.0';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.19.0';
-import { derive, getTracked } from '../js/derive.js?v=0.19.0';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.19.0';
-import * as A from '../js/astro.js?v=0.19.0';
-import * as C from '../js/data/cosmos.js?v=0.19.0';
-import { insetPlan } from '../js/ui/inset.js?v=0.19.0';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.19.0';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.19.0';
-import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.19.0';
-import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.19.0';
-import * as L from '../js/views/look.js?v=0.19.0';
-import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.19.0';
-import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.19.0';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.19.0';
-import { SPEEDS, SPEED_NAMES, PLAY_WHAT, speedInfo, speedLevel } from '../js/state.js?v=0.19.0';
-import { labelPrio, pinOffset } from '../js/objects/declutter.js?v=0.19.0';
-import { SMALL_STARS } from '../js/data/stars.js?v=0.19.0';
-import { keyAction, sticksClash } from '../js/ui/keys.js?v=0.19.0';
-import { VENUS_DEG_PER_DAY, VENUS_SYNODIC, venusSky, venusSkyHours, venusAdvance } from '../js/modes/venus-orbit.js?v=0.19.0';
-import { REPLAY_KEYS } from '../js/ui/replay.js?v=0.19.0';
-import { startPanes } from '../js/state.js?v=0.19.0';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.19.1';
+import { PROBLEMS } from '../js/data/problems.js?v=0.19.1';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.19.1';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.19.1';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.19.1';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.19.1';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.19.1';
+import { derive, getTracked } from '../js/derive.js?v=0.19.1';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.19.1';
+import * as A from '../js/astro.js?v=0.19.1';
+import * as C from '../js/data/cosmos.js?v=0.19.1';
+import { insetPlan } from '../js/ui/inset.js?v=0.19.1';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.19.1';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.19.1';
+import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.19.1';
+import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.19.1';
+import * as L from '../js/views/look.js?v=0.19.1';
+import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.19.1';
+import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.19.1';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.19.1';
+import { SPEEDS, SPEED_NAMES, PLAY_WHAT, speedInfo, speedLevel } from '../js/state.js?v=0.19.1';
+import { labelPrio, pinOffset } from '../js/objects/declutter.js?v=0.19.1';
+import { SMALL_STARS } from '../js/data/stars.js?v=0.19.1';
+import { keyAction, sticksClash } from '../js/ui/keys.js?v=0.19.1';
+import { VENUS_DEG_PER_DAY, VENUS_SYNODIC, venusSky, venusSkyHours, venusAdvance } from '../js/modes/venus-orbit.js?v=0.19.1';
+import { REPLAY_KEYS } from '../js/ui/replay.js?v=0.19.1';
+import { startPanes } from '../js/state.js?v=0.19.1';
+import { spreadPoints } from '../js/objects/declutter.js?v=0.19.1';
 
 export function runAppTests() {
   const results = [];
@@ -608,6 +609,19 @@ export function runAppTests() {
     ok('はじめの絵：Chromebook・パソコン（1366×768）とタブレットは「両方」', startPanes(1366, 768) === 'both' && startPanes(1024, 768) === 'both' && startPanes(768, 1024) === 'both');
     ok('はじめの絵：スマホは、縦向き（390×844）も横向き（844×390）も神目線だけ', startPanes(390, 844) === 'god' && startPanes(844, 390) === 'god' && startPanes(932, 430) === 'god');
     ok('はじめの絵：横長でも高さが足りていれば「両方」', startPanes(1280, 600) === 'both');
+  }
+
+  // --- v0.19.1：「あなた」の札と東西南北の丸、時刻の目もり ---
+  {
+    const far = [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 0, y: 40 }];
+    ok('東西南北の丸：はなれていれば動かさない', JSON.stringify(spreadPoints(far, 23)) === JSON.stringify(far));
+    const near = spreadPoints([{ x: 100, y: 100 }, { x: 100, y: 110 }, { x: 100, y: 160 }, { x: 100, y: 172 }], 23);
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    ok('東西南北の丸：つぶれて重なったら、23px はなれるまで押し広げる', near.every((a, i) => near.every((b, j) => i === j || dist(a, b) >= 22.9)), JSON.stringify(near));
+    ok('東西南北の丸：広げるのは近いものどうしだけ（まん中は動かない）', Math.abs((near[0].y + near[1].y) / 2 - 105) < 1e-6 && Math.abs((near[2].y + near[3].y) / 2 - 166) < 1e-6);
+    const same = spreadPoints([{ x: 5, y: 5 }, { x: 5, y: 5 }], 20);
+    ok('東西南北の丸：ぴったり重なっても分ける', dist(same[0], same[1]) >= 19.9);
+    ok('「あなた」の札：東西南北の丸の外（丸の半分＋札の半分より遠く）に置く', pinOffset(1.7, 30, 40, 600, 30) > 1.7 + 24 * ((2 * 30 * Math.tan((20 * Math.PI) / 180)) / 600));
   }
 
   return results;
