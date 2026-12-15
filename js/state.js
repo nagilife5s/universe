@@ -1,5 +1,5 @@
 // アプリの状態はここ1つだけ。変えるときは必ず setState を通す
-import { makeT, YEAR_DAYS } from './astro.js?v=0.19.1';
+import { makeT, YEAR_DAYS } from './astro.js?v=0.20.0';
 
 export const PLACES = {
   tokyo: { name: '東京', lat: 35, lon: 139.7, label: '東京（北緯35°）' },
@@ -20,6 +20,7 @@ export const SHOW_ITEMS = [
   { key: 'bands', group: 'god', name: '真昼・夕方・真夜中・明け方', text: true },
   { key: 'dirs4', group: 'god', name: 'あなたの東西南北', text: true },
   { key: 'you', group: 'god', name: '「あなた」の札', text: true },
+  { key: 'miniSky', group: 'god', name: 'あなたの小さい天球' },
   { key: 'axis', group: 'god', name: '地軸', text: true },
   { key: 'rays', group: 'god', name: '太陽の光の矢印', text: true },
   { key: 'names', group: 'both', name: '天体の名前（太陽・地球など）', text: true },
@@ -64,8 +65,41 @@ export function effectiveShow(mode, set) {
 export function numbersOpen(st) {
   return !!(st.show.numbers || (st.problem && st.revealed));
 }
-// どの絵を出すか：both 両方 ／ god 神目線だけ ／ human 人目線だけ
-export const PANES = ['both', 'god', 'human'];
+// どの絵を出すか（v0.20.0 で3つから1つか2つ）。絵は god 神目線 ／ dome 天球（外から見る）／ human 人目線（空を見上げる）。
+// 2つのときは、いつもこの順で左から（宇宙から → 天球を外から → あなたの目）。both は「神目線＋人目線」（前の版からの名前）
+export const PANE_KINDS = ['god', 'dome', 'human'];
+export const PANES = ['both', 'god', 'human', 'dome', 'god-dome', 'dome-human'];
+/** panes → 出す絵の並び（左から） */
+export function paneList(panes) {
+  if (panes === 'both') return ['god', 'human'];
+  const list = String(panes).split('-').filter((k) => PANE_KINDS.includes(k));
+  return list.length ? list : ['god', 'human'];
+}
+/** 出す絵の並び → panes（並びの順は直す。おかしなものは捨てる） */
+export function panesOf(list) {
+  const l = PANE_KINDS.filter((k) => list.includes(k));
+  if (!l.length) return 'both';
+  if (l.length === 3) l.splice(1, 1); // 3つは出さない（神目線と人目線にする）
+  const key = l.join('-');
+  return key === 'god-human' ? 'both' : key;
+}
+/** 天球（外から）か人目線のどちらかを出しているか（答えが出る絵） */
+export function showsSky(panes) {
+  return paneList(panes).some((k) => k !== 'god');
+}
+/**
+ * 「出す絵」のボタン（神目線・天球・人目線）を押したとき。1つか2つを光らせる。
+ *   光っているのを押す → 消す（最後の1つは消さない）
+ *   消えているのを押す → 足す。もう2つ光っていたら、前に選んだ方（last でない方）と入れかえる
+ * @param last いちばん最近に押して足した絵
+ */
+export function togglePane(panes, kind, last) {
+  const now = paneList(panes);
+  if (now.includes(kind)) return now.length > 1 ? panesOf(now.filter((k) => k !== kind)) : panes;
+  if (now.length < 2) return panesOf([...now, kind]);
+  const keep = now.includes(last) ? last : now[now.length - 1];
+  return panesOf([keep, kind]);
+}
 // モードの主役のスライダー（ふだん見えているのは、これ1本。ほかは「くわしい操作」の中）
 export const MAIN_SLIDER = { diurnal: 'time', annual: 'date', season: 'date', moon: 'moon', venus: 'venus' };
 export const NOTHING_HIDDEN = Object.fromEntries(HIDE_KEYS.map((k) => [k, false]));
@@ -81,7 +115,6 @@ export const state = {
   T: makeT(12, 22, 12), // 通し時間（日）。その場所の地方時
   place: 'tokyo',
   facing: 'S',
-  humanView: 'sky', // 人目線の見方：sky 空を見上げる（あなたの目で見た空）／ dome 透明半球で見る（半球を外から見る）
   playing: false,
   speed: 60, // 1秒あたりに進む分
   showStars: true, // 星と星座を出す（夜は見え、昼はごくうすい）

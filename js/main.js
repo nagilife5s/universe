@@ -1,22 +1,22 @@
-import { createStage } from './renderer.js?v=0.19.1';
-import { createGodView } from './views/god.js?v=0.19.1';
-import { createHumanView } from './views/human.js?v=0.19.1';
-import { state, setState, subscribe, getPlace, MODES, MODE_CAM, startPanes } from './state.js?v=0.19.1';
-import { derive } from './derive.js?v=0.19.1';
-import { setupControls } from './ui/controls.js?v=0.19.1';
-import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.19.1';
-import { setupInset } from './ui/inset.js?v=0.19.1';
-import { registry } from './modes/kit.js?v=0.19.1';
-import { setupUrl, applyHash } from './ui/url.js?v=0.19.1';
-import { monthDayToDay } from './astro.js?v=0.19.1';
-import { createScaleView } from './views/scale.js?v=0.19.1';
-import { setupScaleUI } from './ui/scale-ui.js?v=0.19.1';
-import { createAnnualMode } from './modes/annual.js?v=0.19.1';
-import { createSeasonMode } from './modes/season.js?v=0.19.1';
-import { createMoonMode } from './modes/moon.js?v=0.19.1';
-import { createVenusMode } from './modes/venus.js?v=0.19.1';
-import { setupHold } from './ui/hold.js?v=0.19.1';
-import { setArtImageListener } from './objects/sky.js?v=0.19.1';
+import { createStage } from './renderer.js?v=0.20.0';
+import { createGodView } from './views/god.js?v=0.20.0';
+import { createHumanView } from './views/human.js?v=0.20.0';
+import { state, setState, subscribe, getPlace, MODES, MODE_CAM, startPanes, paneList } from './state.js?v=0.20.0';
+import { derive } from './derive.js?v=0.20.0';
+import { setupControls } from './ui/controls.js?v=0.20.0';
+import { setupProblems, closeProblem, stopStepping } from './ui/problem.js?v=0.20.0';
+import { setupInset } from './ui/inset.js?v=0.20.0';
+import { registry } from './modes/kit.js?v=0.20.0';
+import { setupUrl, applyHash } from './ui/url.js?v=0.20.0';
+import { monthDayToDay } from './astro.js?v=0.20.0';
+import { createScaleView } from './views/scale.js?v=0.20.0';
+import { setupScaleUI } from './ui/scale-ui.js?v=0.20.0';
+import { createAnnualMode } from './modes/annual.js?v=0.20.0';
+import { createSeasonMode } from './modes/season.js?v=0.20.0';
+import { createMoonMode } from './modes/moon.js?v=0.20.0';
+import { createVenusMode } from './modes/venus.js?v=0.20.0';
+import { setupHold } from './ui/hold.js?v=0.20.0';
+import { setArtImageListener } from './objects/sky.js?v=0.20.0';
 
 function fatal(detail) {
   document.getElementById('fatal').hidden = false;
@@ -47,18 +47,22 @@ function start() {
   const stage = createStage(document.getElementById('canvas'));
   const god = createGodView(stage, document.getElementById('god'));
   const human = createHumanView(stage, document.getElementById('human'));
+  // 天球を外から見る絵（v0.20.0）。人目線と同じ作りで、見方だけが「外から」
+  const dome = createHumanView(stage, document.getElementById('dome'), { look: 'dome' });
+  const humans = [human, dome];
 
   // モードごとの部品（年周・季節・月・金星）。使わないモードの部品は消しておく
   const modes = {
-    annual: createAnnualMode({ god, human, stage }),
-    season: createSeasonMode({ god, human, stage }),
-    moon: createMoonMode({ god, human, stage }),
-    venus: createVenusMode({ god, human, stage }),
+    annual: createAnnualMode({ god, human, humans, stage }),
+    season: createSeasonMode({ god, human, humans, stage }),
+    moon: createMoonMode({ god, human, humans, stage }),
+    venus: createVenusMode({ god, human, humans, stage }),
   };
   // 人目線の下の「説明の枠」と、神目線の凡例・下の注意書きは、ここ1か所で書く（モードは中身を返すだけ）
   const insetEl = document.getElementById('inset');
   const godEl = document.getElementById('god');
   const humanEl = document.getElementById('human');
+  const domeEl = document.getElementById('dome');
   const renderInset = setupInset(insetEl, humanEl, stage.relayout);
   const legendEl = document.getElementById('god-legend');
   const noteEl = document.getElementById('mode-note');
@@ -69,13 +73,15 @@ function start() {
     const d = derive(); // 計算は1回だけ。2つのビューと数値パネルで同じ値を使う
     god.update(state, d);
     human.update(state, d);
+    dome.update(state, d);
     for (const key in modes) {
       modes[key].update(state, d, state.mode === key);
       if (state.mode === key && modes[key].syncUI) modes[key].syncUI();
     }
     const api = registry[state.mode];
-    // 説明の枠は人目線の中にある。神目線だけを出しているときは、神目線の右下へ移す
-    const insetHost = state.panes === 'god' ? godEl : humanEl;
+    // 説明の枠は人目線の中にある。人目線を出していないときは天球の中、神目線だけのときは神目線の右上へ移す
+    const list = paneList(state.panes);
+    const insetHost = list.includes('human') ? humanEl : list.includes('dome') ? domeEl : godEl;
     if (insetEl.parentElement !== insetHost) {
       insetHost.appendChild(insetEl);
       stage.relayout();
@@ -156,7 +162,7 @@ function start() {
   };
   subscribe(applyMode);
   god.jump('earth', false);
-  setupControls({ stage, god, human });
+  setupControls({ stage, god, human, humans });
   setupProblems({ god, stage });
   setupHold({ human });
   applyHash(god); // URL に状態や問題があれば、それを開く
@@ -165,7 +171,7 @@ function start() {
 
   // 確認用（URL に ?debug を付けたときだけ）
   if (new URLSearchParams(window.location.search).has('debug')) {
-    window.universe = { stage, god, human, state, setState, derive, getScale: () => scale };
+    window.universe = { stage, god, human, dome, state, setState, derive, getScale: () => scale };
   }
 }
 

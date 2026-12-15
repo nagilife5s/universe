@@ -1,14 +1,15 @@
-// 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つ：
-//   sky  … 空を見上げる（標準）。半球の中心にいる「あなた」の目の位置から空を見る
-//   dome … 透明半球で見る。教科書の透明半球の図のように、半球を外から見る
-import { makeLabel, setText } from '../renderer.js?v=0.19.1';
-import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.19.1';
-import { skyMaterial } from '../objects/materials.js?v=0.19.1';
-import * as A from '../astro.js?v=0.19.1';
-import { YOU_COLOR, DOME_R } from '../constants.js?v=0.19.1';
-import { createDomeStars } from '../objects/sky.js?v=0.19.1';
-import { state as appState, setState } from '../state.js?v=0.19.1';
-import * as L from './look.js?v=0.19.1';
+// 人目線（地上から見る）。地球は止まっていると約束して、太陽や星が動く。見方は2つで、それぞれ別の絵（v0.20.0）：
+//   sky  … 人目線（空を見上げる）。半球の中心にいる「あなた」の目の位置から空を見る
+//   dome … 天球を外から見る。教科書の透明半球の図のように、半球を外から見る
+// 2つは同じ作りの別の絵（scene もカメラも別）。同じ時刻・同じ向く方角（state.facing）で同時に動く
+import { makeLabel, setText } from '../renderer.js?v=0.20.0';
+import { glowTexture, groundTexture, horizonTexture } from '../objects/textures.js?v=0.20.0';
+import { skyMaterial } from '../objects/materials.js?v=0.20.0';
+import * as A from '../astro.js?v=0.20.0';
+import { YOU_COLOR, DOME_R } from '../constants.js?v=0.20.0';
+import { createDomeStars } from '../objects/sky.js?v=0.20.0';
+import { state as appState, setState } from '../state.js?v=0.20.0';
+import * as L from './look.js?v=0.20.0';
 
 const THREE = window.THREE;
 const RAD = Math.PI / 180;
@@ -27,10 +28,10 @@ const INSIDE_SCALE = 0.42; // 中から見るときの、印の大きさ（外�
 const ARROW = { up: '↑', down: '↓', left: '←', right: '→' };
 const WHERE = { up: '上', down: '下', left: '左', right: '右' };
 
-export function createHumanView(stage, el) {
+export function createHumanView(stage, el, { look = 'sky' } = {}) {
   const view = stage.addView(el, { background: 0x0b1230 });
   const { scene, camera } = view;
-  let inside = true; // 空を見上げる（中から見る）か
+  const inside = look !== 'dome'; // 空を見上げる（中から見る）か。絵ごとに決まっていて、変わらない
 
   // --- 地面と半球 ---
   const ground = new THREE.Mesh(
@@ -242,7 +243,7 @@ export function createHumanView(stage, el) {
   // 上の見出しと、下の説明の枠（#inset）をよけて、空いている所のまん中に絵を置く
   // （高い位置の太陽や月が見出しに隠れたり、説明の枠が地平線や主役を隠したりしないように）
   const titleEl = el.querySelector('.view-title');
-  const insetEl = el.querySelector('#inset');
+  const insetEl = document.getElementById('inset'); // 説明の枠は、出している絵のどれか1つに入る（main.js が移す）
   const buttonsEl = el.querySelector('.view-buttons');
   const facingEl = el.querySelector('#facing-now');
   view.onMeasure = (rect) => {
@@ -343,7 +344,7 @@ export function createHumanView(stage, el) {
 
   // ---------- かざして見る（ボタンとセンサーは ui/hold.js） ----------
   function setHold(on) {
-    if (on === !!held) return;
+    if (!inside || on === !!held) return; // かざすのは人目線（空を見上げる）だけ
     if (on) {
       if (turning) turning();
       turning = null;
@@ -380,7 +381,7 @@ export function createHumanView(stage, el) {
   let drag = null;
   el.addEventListener('pointerdown', (e) => {
     if (view.hidden || e.button > 0) return;
-    if (e.target.closest('button, select, input, #inset, #cover, .view-tools, .view-buttons')) return;
+    if (e.target.closest('button, select, input, #inset, .cover, .view-tools, .view-buttons')) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) {
       const [a, b] = [...touches.values()];
@@ -437,7 +438,7 @@ export function createHumanView(stage, el) {
     }
   };
   el.addEventListener('wheel', (e) => {
-    if (view.hidden || e.target.closest('#inset, #cover, select')) return;
+    if (view.hidden || e.target.closest('#inset, .cover, select')) return;
     e.preventDefault();
     if (inside) {
       // 空を見上げるとき：視野を変える（上へ回すと拡大）
@@ -555,7 +556,6 @@ export function createHumanView(stage, el) {
     const lat = d.lat;
     const dec = d.dec;
     const p = d.sun;
-    inside = state.humanView !== 'dome';
     under = !!state.under && !state.hidden.human; // 問題で人目線をかくしている間は、効かない
     if (inside !== lastInside || under !== lastUnder) {
       const first = lastUnder === null || inside !== lastInside;
@@ -691,6 +691,7 @@ export function createHumanView(stage, el) {
     /** 確認用：その方位・高度を画面のまん中に見る */
     lookAt: (az, alt) => turnTo(L.yawFor(az), L.clampPitch(alt, under), false),
     getLook: () => ({ yaw, pitch, tilt, zoom, inside, hfov, vfov, camFov: camera.fov, aspect: camera.aspect }),
+    look,
     /** 中から見ているか */
     isInside: () => inside,
     /** 印の大きさの倍率（中から見るときは小さく） */

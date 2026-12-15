@@ -1,32 +1,32 @@
 // 状態・問題・URL のテスト（画面を使わない部分）
-import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.19.1';
-import { PROBLEMS } from '../js/data/problems.js?v=0.19.1';
-import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.19.1';
-import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.19.1';
-import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.19.1';
-import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.19.1';
-import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.19.1';
-import { derive, getTracked } from '../js/derive.js?v=0.19.1';
-import { parseHash, buildHash } from '../js/ui/url.js?v=0.19.1';
-import * as A from '../js/astro.js?v=0.19.1';
-import * as C from '../js/data/cosmos.js?v=0.19.1';
-import { insetPlan } from '../js/ui/inset.js?v=0.19.1';
-import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.19.1';
-import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.19.1';
-import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.19.1';
-import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.19.1';
-import * as L from '../js/views/look.js?v=0.19.1';
-import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.19.1';
-import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.19.1';
-import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.19.1';
-import { SPEEDS, SPEED_NAMES, PLAY_WHAT, speedInfo, speedLevel } from '../js/state.js?v=0.19.1';
-import { labelPrio, pinOffset } from '../js/objects/declutter.js?v=0.19.1';
-import { SMALL_STARS } from '../js/data/stars.js?v=0.19.1';
-import { keyAction, sticksClash } from '../js/ui/keys.js?v=0.19.1';
-import { VENUS_DEG_PER_DAY, VENUS_SYNODIC, venusSky, venusSkyHours, venusAdvance } from '../js/modes/venus-orbit.js?v=0.19.1';
-import { REPLAY_KEYS } from '../js/ui/replay.js?v=0.19.1';
-import { startPanes } from '../js/state.js?v=0.19.1';
-import { spreadPoints } from '../js/objects/declutter.js?v=0.19.1';
+import { state, setState, HIDE_KEYS, PLACES, MODES } from '../js/state.js?v=0.20.0';
+import { PROBLEMS } from '../js/data/problems.js?v=0.20.0';
+import { STARS, CONSTELLATIONS, TRACKS, starAngle, starsOf, constellationCenter, faintStars, eqVec as eqVecT } from '../js/data/stars.js?v=0.20.0';
+import { datePlan, dateAt } from '../js/ui/datemove.js?v=0.20.0';
+import { ART, artOutlines, artRadius, planeToVec, starPlane, smooth } from '../js/data/art.js?v=0.20.0';
+import { SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT } from '../js/state.js?v=0.20.0';
+import { boxesOverlap, pickLabels, labelSize } from '../js/objects/declutter.js?v=0.20.0';
+import { derive, getTracked } from '../js/derive.js?v=0.20.0';
+import { parseHash, buildHash } from '../js/ui/url.js?v=0.20.0';
+import * as A from '../js/astro.js?v=0.20.0';
+import * as C from '../js/data/cosmos.js?v=0.20.0';
+import { insetPlan } from '../js/ui/inset.js?v=0.20.0';
+import { seasonInset, seasonFormula } from '../js/modes/season-inset.js?v=0.20.0';
+import { annualNumbers } from '../js/modes/annual-numbers.js?v=0.20.0';
+import { stepTarget, stepLabel, openProblem, closeProblem, revealPatch } from '../js/ui/problem.js?v=0.20.0';
+import { MODE_CAM, NOTHING_HIDDEN, MODE_SHOW_OFF, defaultShow, effectiveShow, numbersOpen, PANES, MAIN_SLIDER } from '../js/state.js?v=0.20.0';
+import * as L from '../js/views/look.js?v=0.20.0';
+import { ART_IMAGES, ART_IMAGE_BASE, artImageUrl, artImageVec, artImageGrid } from '../js/data/art-images.js?v=0.20.0';
+import { holdKind, holdBlocked, holdEnds, holdExitPatch } from '../js/ui/hold.js?v=0.20.0';
+import { takeSnapshot, canRestore, restorePatch } from '../js/ui/replay.js?v=0.20.0';
+import { SPEEDS, SPEED_NAMES, PLAY_WHAT, speedInfo, speedLevel } from '../js/state.js?v=0.20.0';
+import { labelPrio, pinOffset } from '../js/objects/declutter.js?v=0.20.0';
+import { SMALL_STARS } from '../js/data/stars.js?v=0.20.0';
+import { keyAction, sticksClash } from '../js/ui/keys.js?v=0.20.0';
+import { VENUS_DEG_PER_DAY, VENUS_SYNODIC, venusSky, venusSkyHours, venusAdvance } from '../js/modes/venus-orbit.js?v=0.20.0';
+import { REPLAY_KEYS } from '../js/ui/replay.js?v=0.20.0';
+import { startPanes, paneList, panesOf, togglePane, showsSky, PANE_KINDS } from '../js/state.js?v=0.20.0';
+import { spreadPoints } from '../js/objects/declutter.js?v=0.20.0';
 
 export function runAppTests() {
   const results = [];
@@ -198,7 +198,7 @@ export function runAppTests() {
     && Math.pow(10, C.STOPS[C.STOPS.length - 1].z) < C.UNIVERSE_LY * C.KM_PER_LY * 1.4);
 
   // --- 人目線「空を見上げる」：見る向き ---
-  ok('人目線の標準は「空を見上げる」', state.humanView === 'sky');
+  ok('人目線は「空を見上げる」、天球は外から（見方は絵ごとに決まり、状態に humanView はない）', !('humanView' in state));
   ok('向く方角：南=0、東=左へ90、西=右へ90、北=180', L.yawFor(180) === 0 && L.yawFor(90) === 90 && L.yawFor(270) === -90 && Math.abs(L.yawFor(0)) === 180);
   ok('向きから方位にもどせる', [0, 45, 90, 180, 270, 359].every((az) => Math.abs(A.norm180(L.azOf(L.yawFor(az)) - az)) < 1e-9));
   ok('いちばん近い東西南北', L.nearestFacing(10) === 'S' && L.nearestFacing(80) === 'E' && L.nearestFacing(-100) === 'W' && L.nearestFacing(170) === 'N' && L.nearestFacing(-170) === 'N');
@@ -217,14 +217,14 @@ export function runAppTests() {
     const p78 = L.pitchToShow(L.PITCH_HOME, 78.4, 0, L.SKY_FOV);
     ok('主役が上にはみ出すときは、入る所まで見上げる', p78 > L.PITCH_HOME && p78 <= 90 && L.lookHint(0, p78, 180, 78.4, H) === null, String(p78));
   }
-  ok('URL：透明半球のときだけ sky=dome を書く', (() => {
-    setState({ mode: 'diurnal', humanView: 'dome', problem: null, panes: 'both' });
-    const a = buildHash().includes('sky=dome');
-    setState({ humanView: 'sky' });
-    return a && !buildHash().includes('sky=') && !buildHash().includes('view=');
+  ok('URL：天球を出しているときは view= に書き、sky= は書かない', (() => {
+    setState({ mode: 'diurnal', problem: null, panes: 'god-dome' });
+    const a = buildHash().includes('view=god-dome') && !buildHash().includes('sky=');
+    setState({ panes: 'both' });
+    return a && !buildHash().includes('view=');
   })(), buildHash());
-  ok('URL：sky=dome を読む（前の版の view=dome も読める）', parseHash('#mode=diurnal&sky=dome', 0).humanView === 'dome' && parseHash('#mode=diurnal&view=dome', 0).humanView === 'dome' && !('panes' in parseHash('#mode=diurnal&view=dome', 0)));
-  ok('URL：view=dome を読む', parseHash('#mode=diurnal&view=dome', 0).humanView === 'dome' && !('humanView' in parseHash('#mode=diurnal', 0)) && !('humanView' in parseHash('#view=xxx', 0)));
+  ok('URL：前の版の sky=dome は、人目線を天球に入れかえて読む', parseHash('#mode=diurnal&sky=dome', 0).panes === 'god-dome' && parseHash('#view=human&sky=dome', 0).panes === 'dome' && parseHash('#view=god&sky=dome', 0).panes === 'god');
+  ok('URL：view=dome（天球だけ）・god-dome・dome-human を読む', parseHash('#mode=diurnal&view=dome', 0).panes === 'dome' && parseHash('#view=god-dome', 0).panes === 'god-dome' && parseHash('#view=dome-human', 0).panes === 'dome-human' && !('panes' in parseHash('#mode=diurnal', 0)) && !('panes' in parseHash('#view=xxx', 0)));
 
   // --- 再生前にもどす ---
   {
@@ -392,21 +392,23 @@ export function runAppTests() {
 
   // --- どの絵を出すか（両方｜神目線だけ｜人目線だけ） ---
   {
-    setState({ mode: 'diurnal', problem: null, panes: 'both', panesBack: null, humanView: 'sky' });
+    setState({ mode: 'diurnal', problem: null, panes: 'both', panesBack: null });
     ok('出す絵：はじめは両方。URL には書かない', state.panes === 'both' && !buildHash().includes('view='));
     setState({ panes: 'god' });
     ok('出す絵：神目線だけ → URL に view=god', buildHash().includes('view=god'), buildHash());
     ok('出す絵：URL の view=god / view=human / view=both を読む', parseHash('#mode=moon&view=god', 0).panes === 'god' && parseHash('#view=human', 0).panes === 'human' && parseHash('#view=both', 0).panes === 'both' && !('panes' in parseHash('#view=xxx', 0)));
-    setState({ panes: 'human', humanView: 'dome' });
-    const h = buildHash();
-    const back = parseHash(h, 0);
-    ok('出す絵：人目線だけ＋透明半球も、URL で往復できる', back.panes === 'human' && back.humanView === 'dome', h);
+    ok('出す絵：6つの組み合わせが、どれも URL で往復できる', PANES.every((p) => {
+      setState({ panes: p });
+      const back = parseHash(buildHash(), 0);
+      return (back.panes || 'both') === p;
+    }));
+    setState({ panes: 'human' });
     setState({ mode: 'season' });
     ok('出す絵：モードを変えても、選んだ表示は保つ', state.panes === 'human');
     setState({ panes: 'xxx' });
-    ok('出す絵：おかしな値は「両方」にする', state.panes === 'both' && PANES.length === 3);
+    ok('出す絵：おかしな値は「両方」にする', state.panes === 'both' && PANES.length === 6);
     // 問題：開いたら両方、やめたらもとの表示へ
-    setState({ panes: 'human', humanView: 'sky' });
+    setState({ panes: 'human' });
     openProblem('04-1');
     ok('出す絵：問題を開くと「両方」になる（人目線だけのまま、かくされることがない）', state.panes === 'both' && state.panesBack === 'human' && state.hidden.human === true);
     ok('出す絵：問題の URL には view を書かない（答えも入らない）', buildHash() === '#q=04-1', buildHash());
@@ -418,6 +420,20 @@ export function runAppTests() {
     ok('出す絵：確かめたあとは、かくすものがなく、時刻も動かせる', state.panes === 'both' && state.revealed && !state.hidden.human && !state.timeLocked);
     closeProblem();
     ok('出す絵：問題をやめると、もとの表示にもどる', state.panes === 'human' && state.panesBack === null && state.problem === null);
+    // 天球だけ・神目線と天球のときに問題を開いても「両方」、確かめるとき天球を出していれば、そのまま
+    setState({ panes: 'god-dome' });
+    openProblem('04-1');
+    ok('出す絵：天球を出していても、問題を開くと「両方」。やめると、もとへ', state.panes === 'both' && state.panesBack === 'god-dome');
+    closeProblem();
+    ok('出す絵：問題をやめると、神目線＋天球にもどる', state.panes === 'god-dome');
+    ok('出す絵：確かめるとき、天球か人目線が出ていれば、そのまま', ['dome', 'god-dome', 'dome-human', 'human', 'both'].every((p) => !('panes' in revealPatch(p))));
+    // 並びとボタン
+    ok('出す絵：並びは左から 神目線 → 天球 → 人目線', JSON.stringify(paneList('both')) === '["god","human"]' && JSON.stringify(paneList('god-dome')) === '["god","dome"]' && JSON.stringify(paneList('dome-human')) === '["dome","human"]' && JSON.stringify(PANE_KINDS) === '["god","dome","human"]');
+    ok('出す絵：順番がちがっても、同じ組み合わせにまとめる', panesOf(['human', 'god']) === 'both' && panesOf(['human', 'dome']) === 'dome-human' && panesOf(['dome']) === 'dome' && panesOf([]) === 'both');
+    ok('出す絵：光っているボタンを押すと消える。最後の1つは消えない', togglePane('both', 'god', 'human') === 'human' && togglePane('both', 'human', 'human') === 'god' && togglePane('dome', 'dome', 'dome') === 'dome');
+    ok('出す絵：1つのときに別のボタンを押すと、2つならぶ', togglePane('god', 'dome', 'god') === 'god-dome' && togglePane('human', 'dome', 'human') === 'dome-human' && togglePane('dome', 'god', 'dome') === 'god-dome');
+    ok('出す絵：2つのときに3つ目を押すと、最後に足した方を残して入れかえる', togglePane('both', 'dome', 'human') === 'dome-human' && togglePane('both', 'dome', 'god') === 'god-dome' && togglePane('dome-human', 'god', 'dome') === 'god-dome');
+    ok('出す絵：答えが出る絵（天球・人目線）を出しているか', !showsSky('god') && ['both', 'human', 'dome', 'god-dome', 'dome-human'].every(showsSky));
     setState({ panes: 'both', mode: 'diurnal' });
     ok('主役のスライダー：日周は時刻、年周・季節は日付、月・金星はその位置（1本だけ）', MAIN_SLIDER.diurnal === 'time' && MAIN_SLIDER.annual === 'date' && MAIN_SLIDER.season === 'date' && MAIN_SLIDER.moon === 'moon' && MAIN_SLIDER.venus === 'venus'
       && MODES.filter((m) => m !== 'scale').every((m) => typeof MAIN_SLIDER[m] === 'string'));
@@ -469,7 +485,7 @@ export function runAppTests() {
 
   // --- 地面を透かす ---
   {
-    setState({ mode: 'diurnal', problem: null, panes: 'both', humanView: 'sky', under: false, showSet: {} });
+    setState({ mode: 'diurnal', problem: null, panes: 'both', under: false, showSet: {} });
     ok('地面を透かす：はじめはオフ。URL には書かない', state.under === false && !buildHash().includes('under='), buildHash());
     setState({ under: true });
     const h = buildHash();
@@ -526,15 +542,15 @@ export function runAppTests() {
     ok('かざす：Chromebook（指でさわれても）・Mac・Windows には出さない', dev('Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)') === null && dev('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0, false) === null && dev('Mozilla/5.0 (Windows NT 10.0; Win64; x64)') === null && dev('Mozilla/5.0 (X11; Linux x86_64)', 0, false) === null);
     ok('かざす：センサーの仕組みがないブラウザには出さない', dev('Mozilla/5.0 (iPhone)', 5, true, false) === null);
 
-    const on = { mode: 'diurnal', panes: 'human', humanView: 'sky', hidden: { human: false }, panesBack: null };
+    const on = { mode: 'diurnal', panes: 'human', hidden: { human: false }, panesBack: null };
     ok('かざす：5つのモードの人目線で使える。宇宙の広さと、人目線をかくしている問題では使えない', ['diurnal', 'annual', 'season', 'moon', 'venus'].every((mode) => !holdEnds({ ...on, mode })) && holdBlocked({ ...on, mode: 'scale' }) && holdBlocked({ ...on, hidden: { human: true } }));
-    ok('かざす：「出す絵」や人目線の見方を変えたら終わる', holdEnds({ ...on, panes: 'both' }) && holdEnds({ ...on, humanView: 'dome' }));
-    const was = { panes: 'both', humanView: 'dome', panesBack: null };
-    ok('かざす：やめると、押す前の「出す絵」と見方にもどる', JSON.stringify(holdExitPatch(was, on)) === JSON.stringify({ panes: 'both', humanView: 'dome' }));
+    ok('かざす：「出す絵」を変えたら終わる（天球に変えても）', holdEnds({ ...on, panes: 'both' }) && holdEnds({ ...on, panes: 'dome' }) && holdEnds({ ...on, panes: 'dome-human' }));
+    const was = { panes: 'god-dome', panesBack: null };
+    ok('かざす：やめると、押す前の「出す絵」にもどる', JSON.stringify(holdExitPatch(was, on)) === JSON.stringify({ panes: 'god-dome' }));
     ok('かざす：自分で選び直した「出す絵」は、そのまま', !('panes' in holdExitPatch(was, { ...on, panes: 'god' })));
     // かざしている間に問題を開いて、やめる
-    setState({ mode: 'diurnal', problem: null, panes: 'god', panesBack: null, humanView: 'sky' });
-    const before = { panes: state.panes, humanView: state.humanView, panesBack: state.panesBack };
+    setState({ mode: 'diurnal', problem: null, panes: 'god', panesBack: null });
+    const before = { panes: state.panes, panesBack: state.panesBack };
     setState({ panes: 'human' });
     openProblem('04-1');
     ok('かざす：問題を開くと終わる', holdEnds(state));

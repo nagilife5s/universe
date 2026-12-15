@@ -1,12 +1,12 @@
 // 年周運動モード：地球が公転すると、同じ時刻に見える星座が変わる。黄道十二星座
-import { labelKit, registry } from './kit.js?v=0.19.1';
-import { annualNumbers } from './annual-numbers.js?v=0.19.1';
-import { createFigure } from '../objects/sky.js?v=0.19.1';
-import { CONSTELLATIONS } from '../data/stars.js?v=0.19.1';
-import { ORBIT_R, YOU_COLOR } from '../constants.js?v=0.19.1';
-import { state, setState } from '../state.js?v=0.19.1';
-import { moveDateTo, dateGoal } from '../ui/datemove.js?v=0.19.1';
-import * as A from '../astro.js?v=0.19.1';
+import { labelKit, registry } from './kit.js?v=0.20.0';
+import { annualNumbers } from './annual-numbers.js?v=0.20.0';
+import { createFigure } from '../objects/sky.js?v=0.20.0';
+import { CONSTELLATIONS } from '../data/stars.js?v=0.20.0';
+import { ORBIT_R, YOU_COLOR } from '../constants.js?v=0.20.0';
+import { state, setState } from '../state.js?v=0.20.0';
+import { moveDateTo, dateGoal } from '../ui/datemove.js?v=0.20.0';
+import * as A from '../astro.js?v=0.20.0';
 
 const THREE = window.THREE;
 const ZODIAC_R = 96; // 神目線で、黄道十二星座の名前を置く半径
@@ -14,7 +14,7 @@ const SUN_LINE = 0xffd54f; // 太陽の方向の線
 const NIGHT_LINE = 0x7fe0ff; // 真夜中の方向の線
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
-export function createAnnualMode({ god, human }) {
+export function createAnnualMode({ god, human, humans = [human] }) {
   const kit = labelKit();
   // 黄道十二星座の番号 → 星座のデータの key
   const zodiacKey = [];
@@ -60,17 +60,19 @@ export function createAnnualMode({ god, human }) {
   lines.frustumCulled = false;
   gGroup.add(lines);
 
-  // ---------- 人目線：半球の上に黄道と黄道十二星座 ----------
-  const hGroup = new THREE.Group();
-  human.scene.add(hGroup);
+  // ---------- 人目線・天球（外から）：半球の上に黄道と黄道十二星座 ----------
   const N = 120;
-  const eclGeo = new THREE.BufferGeometry();
-  eclGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3));
-  const ecl = new THREE.LineSegments(eclGeo, new THREE.LineBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.75, depthWrite: false }));
-  ecl.frustumCulled = false;
-  ecl.renderOrder = 1;
-  hGroup.add(ecl);
-  const eclLabel = kit.make('黄道（太陽の通り道）', 'tag mini sun', human.scene);
+  const hParts = humans.map((h) => {
+    const hGroup = new THREE.Group();
+    h.scene.add(hGroup);
+    const eclGeo = new THREE.BufferGeometry();
+    eclGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3));
+    const ecl = new THREE.LineSegments(eclGeo, new THREE.LineBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.75, depthWrite: false }));
+    ecl.frustumCulled = false;
+    ecl.renderOrder = 1;
+    hGroup.add(ecl);
+    return { h, hGroup, eclGeo, eclLabel: kit.make('黄道（太陽の通り道）', 'tag mini sun', h.scene) };
+  });
 
   /** 地球 E から向き u へのばした線が、星座の輪の少し内側にとどく点 */
   const END_R = ZODIAC_R - 9;
@@ -80,7 +82,8 @@ export function createAnnualMode({ god, human }) {
   };
 
   function update(st, d, active) {
-    gGroup.visible = hGroup.visible = active;
+    gGroup.visible = active;
+    for (const hp of hParts) hp.hGroup.visible = active;
     kit.setActive(active);
     if (!active) return;
     const labelsOn = !st.hidden.labels;
@@ -122,23 +125,25 @@ export function createAnnualMode({ god, human }) {
 
     // 人目線：黄道十二星座の形と名前は、星のなかま（objects/sky.js）が、本当の位置にかく
     // 黄道の線（地平線より上だけ）
-    const arr = eclGeo.attributes.position.array;
-    let n = 0, best = null;
-    let prev = A.eclipticAltAz(0, 0, d.T, d.lat);
-    for (let i = 1; i <= N; i++) {
-      const cur = A.eclipticAltAz((i / N) * 360, 0, d.T, d.lat);
-      if (prev.alt > 0 && cur.alt > 0) {
-        const a = human.domePoint(prev.az, prev.alt), b = human.domePoint(cur.az, cur.alt);
-        arr.set([a.x, a.y, a.z, b.x, b.y, b.z], n * 6);
-        n++;
-        if (!best || cur.alt > best.alt) best = cur;
+    for (const { h, eclGeo, eclLabel } of hParts) {
+      const arr = eclGeo.attributes.position.array;
+      let n = 0, best = null;
+      let prev = A.eclipticAltAz(0, 0, d.T, d.lat);
+      for (let i = 1; i <= N; i++) {
+        const cur = A.eclipticAltAz((i / N) * 360, 0, d.T, d.lat);
+        if (prev.alt > 0 && cur.alt > 0) {
+          const a = h.domePoint(prev.az, prev.alt), b = h.domePoint(cur.az, cur.alt);
+          arr.set([a.x, a.y, a.z, b.x, b.y, b.z], n * 6);
+          n++;
+          if (!best || cur.alt > best.alt) best = cur;
+        }
+        prev = cur;
       }
-      prev = cur;
+      eclGeo.setDrawRange(0, n * 2);
+      eclGeo.attributes.position.needsUpdate = true;
+      eclLabel.visible = labelsOn && !!best && !d.tracked; // 星を追っている問題では、星の札を優先する
+      if (best) eclLabel.position.copy(h.labelPoint(best.az + 14, best.alt, 6));
     }
-    eclGeo.setDrawRange(0, n * 2);
-    eclGeo.attributes.position.needsUpdate = true;
-    eclLabel.visible = labelsOn && !!best && !d.tracked; // 星を追っている問題では、星の札を優先する
-    if (best) eclLabel.position.copy(human.labelPoint(best.az + 14, best.alt, 6));
   }
 
   // 数値パネル（星を追っているときは、ふつうの星の数値を使う）

@@ -12,6 +12,7 @@
   --you: #ff6b4a;
   --god: #9d8bff;
   --human: #35c8a0;
+  --dome: #5fb4ff;
 }
 /* 文字とボタンの倍率。「大きく」（電子黒板に映すとき）で 1.3 倍、広い画面では 1.5 倍 */
 body { --s: 1; }
@@ -51,13 +52,14 @@ button, select { font: inherit; color: inherit; }
 }
 .tab.on { background: linear-gradient(180deg, #6f7dff, #4f58e6); color: #fff; border-color: #fff; }
 .tab:disabled { opacity: 0.6; cursor: default; border: 1.5px dashed rgba(195, 205, 245, 0.55); }
-/* どの絵を出すか（両方｜神目線｜人目線）。いつも見える所に、小さく */
+/* どの絵を出すか（神目線｜天球｜人目線 を1つか2つ光らせる）。いつも見える所に、小さく */
 #panes { flex-shrink: 0; }
 #panes .hint { padding: 0 2px 0 8px; }
 .seg { padding-left: calc(9px * var(--s)); padding-right: calc(9px * var(--s)); }
 .seg.on { background: linear-gradient(180deg, #6f7dff, #4f58e6); color: #fff; border-color: #fff; }
 .seg.god.on { background: linear-gradient(180deg, #a595ff, #7a63ec); }
 .seg.human.on { background: linear-gradient(180deg, #49d9b1, #1fa884); color: #04241a; }
+.seg.dome.on { background: linear-gradient(180deg, #7cc4ff, #3b8fe0); color: #04203a; }
 #clock {
   margin-left: auto; display: flex; align-items: baseline; justify-content: center; gap: 8px; flex-shrink: 0;
   font-variant-numeric: tabular-nums; font-weight: 800; white-space: nowrap;
@@ -100,12 +102,15 @@ button:disabled, input:disabled, select:disabled { opacity: 0.45; cursor: not-al
 .view { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 #god { touch-action: none; cursor: grab; }
 #god:active { cursor: grabbing; }
-#human { border-left: 2px solid var(--line); cursor: grab; touch-action: none; }
-#human.dragging { cursor: grabbing; }
-/* 片方だけを出す：その絵が横幅いっぱいになる */
-body.panes-god #stage, body.panes-human #stage { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-body.panes-god #human, body.panes-human #god { display: none; }
-body.panes-human #human { border-left: 0; border-top: 0; }
+#human, #dome { border-left: 2px solid var(--line); cursor: grab; touch-action: none; }
+#human.dragging, #dome.dragging { cursor: grabbing; }
+/* 出す絵（v0.20.0）：神目線・天球・人目線から1つか2つ。左から いつも 神目線 → 天球 → 人目線 の順 */
+body:not(.show-god) #god, body:not(.show-dome) #dome, body:not(.show-human) #human { display: none; }
+body:not(.show-god) #dome { border-left: 0; }
+body.panes-dome-human #stage { grid-template-columns: 1fr 1fr; }
+/* 1つだけを出す：その絵が横幅いっぱいになる */
+body.one-pane #stage { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+body.one-pane #human, body.one-pane #dome { border-left: 0; border-top: 0; }
 /* 見出し：小さく・うすく・角へ */
 .view-title {
   position: absolute; top: 6px; left: 8px; z-index: 3; pointer-events: none;
@@ -113,6 +118,7 @@ body.panes-human #human { border-left: 0; border-top: 0; }
   background: rgba(17, 24, 62, 0.72); padding: 1px 10px 2px; border-radius: 8px; border-left: 6px solid var(--god);
 }
 .view-title.human { border-left-color: var(--human); }
+.view-title.dome { border-left-color: var(--dome); }
 .view-title b { font-size: calc(15px * var(--s)); }
 .view-title small { font-size: calc(13px * var(--s)); color: var(--sub); }
 .view-note {
@@ -359,7 +365,7 @@ body.eclipse #eclipse-tools { display: flex; }
 body.time-locked .mode-row { pointer-events: none; opacity: 0.45; }
 /* 人目線がかくれている・出していない間は、人目線の操作を休ませる */
 .human-only[inert] { opacity: 0.4; }
-body.panes-god #face-row { display: none; }
+body:not(.show-human):not(.show-dome) #face-row { display: none; }
 /* かざして見る：傾きのセンサーがある端末だけに出る。かざしている間は、向きを選ぶ操作を休ませる */
 #btn-hold.on { background: linear-gradient(180deg, #49d9b1, #1fa884); color: #04241a; }
 body.holding #face-row { display: none; }
@@ -410,13 +416,13 @@ body.in-problem #problem-bar { display: flex; }
 #problem-id { white-space: nowrap; padding: 2px 12px; border-radius: 999px; background: #ffb84a; color: #2a1500; font-size: calc(15px * var(--s)); }
 #problem-text { flex: 1; font-size: calc(17px * var(--s)); font-weight: 700; line-height: 1.3; }
 #problem-text.answer { color: #ffe59a; }
-#cover {
+#human .cover, #dome .cover {
   position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; text-align: center; gap: 2px;
   background: #121a48; font-size: calc(18px * var(--s));
 }
-#cover p { margin: 3px; }
-#cover b { font-size: calc(26px * var(--s)); }
-#cover .chip { min-height: calc(48px * var(--s)); margin-top: 12px; font-size: calc(17px * var(--s)); }
+#stage .cover p { margin: 3px; }
+#stage .cover b { font-size: calc(26px * var(--s)); }
+#stage .cover .chip { min-height: calc(48px * var(--s)); margin-top: 12px; font-size: calc(17px * var(--s)); }
 .cover-mark {
   width: 2em; height: 2em; line-height: 2em; border-radius: 50%; font-size: calc(44px * var(--s)); font-weight: 800;
   border: 3px dashed var(--human); color: var(--human); margin-bottom: 8px;
@@ -475,7 +481,7 @@ body.mode-venus #inset canvas { height: calc(96px * var(--s)); }
 
 /* ---------- 宇宙の広さモード ---------- */
 #scale, #scale-bar { display: none; }
-body.mode-scale #god, body.mode-scale #human, body.mode-scale #bar, body.mode-scale #panes,
+body.mode-scale #god, body.mode-scale #human, body.mode-scale #dome, body.mode-scale #bar, body.mode-scale #panes,
 body.mode-scale #clock, body.mode-scale #problem, body.mode-scale #problem-bar { display: none; }
 body.mode-scale #scale { display: block; grid-column: 1 / -1; grid-row: 1 / -1; touch-action: none; cursor: grab; }
 body.mode-scale #modes { margin-right: auto; }
@@ -524,7 +530,7 @@ body.mode-scale #scale-bar {
 #show-menu input { width: calc(20px * var(--s)); height: calc(20px * var(--s)); flex: none; }
 /* 札は、ここでまとめて消す（3D の線や面は、それぞれのビューが消す） */
 body.off-bands .label.band, body.off-dirs4 .label.dir4, body.off-you #god .label.you, body.off-names .label.body,
-body.off-modeTags .label.kit, body.off-hdirs #human .label.dir, body.off-altitude .label.angle { display: none !important; }
+body.off-modeTags .label.kit, body.off-hdirs #human .label.dir, body.off-hdirs #dome .label.dir, body.off-altitude .label.angle { display: none !important; }
 body.off-modeTags #god-legend { display: none !important; }
 #btn-art:disabled { opacity: 0.4; }
 
@@ -542,15 +548,17 @@ body.off-modeTags #god-legend { display: none !important; }
 /* 縦長・狭い画面：上に神目線、下に人目線（片方だけにすると、その絵が全部を使う） */
 @media (max-width: 899px), (orientation: portrait) {
   #stage { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-  #human { border-left: 0; border-top: 2px solid var(--line); }
+  #human, #dome { border-left: 0; border-top: 2px solid var(--line); }
+  body:not(.show-god) #dome { border-top: 0; }
+  body.panes-dome-human #stage { grid-template-columns: 1fr; }
   #header { flex-wrap: wrap; row-gap: 3px; }
   #modes { order: 5; flex-basis: 100%; }
   .row { flex-wrap: wrap; }
   .view-note { display: none; }
   /* 縦長の画面は人目線が横に長いので、説明の枠は右はしに縦長で置く（半球は左へ寄せる） */
-  #human #inset { left: auto; right: 10px; margin: 0; top: calc(34px * var(--s)); bottom: auto; width: min(44%, calc(350px * var(--s))); }
-  #human #inset .cols { flex-direction: column; gap: 4px; text-align: center; }
-  #human #inset .col.light { flex-direction: column; gap: 2px; }
+  #human #inset, #dome #inset { left: auto; right: 10px; margin: 0; top: calc(34px * var(--s)); bottom: auto; width: min(44%, calc(350px * var(--s))); }
+  #human #inset .cols, #dome #inset .cols { flex-direction: column; gap: 4px; text-align: center; }
+  #human #inset .col.light, #dome #inset .col.light { flex-direction: column; gap: 2px; }
   #scale-info { top: auto; bottom: 10px; left: 12px; right: 12px; width: auto; }
   #scale-bar .numbers { flex-basis: 100%; justify-content: center; }
 }
@@ -626,19 +634,19 @@ body.no-human #drawer .human-only { opacity: 0.4; pointer-events: none; }
   #inset .col.light { min-width: 150px; }
   #inset table { font-size: 13px; }
   /* 「人目線はかくれています」は小さめに（ボタンが切れないように） */
-  #cover .cover-mark { display: none; }
-  #cover p { margin: 2px 0; font-size: 13px; }
-  #cover p b { font-size: 16px; }
+  #stage .cover .cover-mark { display: none; }
+  #stage .cover p { margin: 2px 0; font-size: 13px; }
+  #stage .cover p b { font-size: 16px; }
 }
 /* 縦向きのスマホ：モードのタブは2段に折り返す（右はしの「宇宙の広さ」が切れないように） */
 @media (max-width: 640px) {
   /* 説明の枠は、絵の下のはしに、横いっぱいで置く（右はしの細い柱にしない）。横向きは幅があるので、もとの置き方のまま */
-  #god #inset, #human #inset {
+  #god #inset, #human #inset, #dome #inset {
     left: 6px; right: 6px; top: auto; bottom: 6px; width: auto; max-width: none; margin: 0; padding: 3px 8px 4px;
     font-size: 13px; line-height: 1.3; overflow-x: auto;
   }
-  #human #inset .cols, #inset .cols { flex-direction: row; gap: 10px; text-align: left; }
-  #human #inset .col.light { flex-direction: row; gap: 6px; }
+  #human #inset .cols, #dome #inset .cols, #inset .cols { flex-direction: row; gap: 10px; text-align: left; }
+  #human #inset .col.light, #dome #inset .col.light { flex-direction: row; gap: 6px; }
   #inset canvas, body.mode-venus #inset canvas { height: 56px; }
   #inset svg { width: 64px; }
   #inset .formula { font-size: 14px; }

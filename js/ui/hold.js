@@ -1,6 +1,6 @@
 // 「かざして見る」：スマホやタブレットを向けた方の空を、人目線に出す
 // 向きの計算は views/look.js、カメラは views/human.js。ここはボタン・許可・センサー
-import { state, setState, subscribe } from '../state.js?v=0.19.1';
+import { state, setState, subscribe } from '../state.js?v=0.20.0';
 
 /**
  * ボタンを出す端末か。Chromebook・パソコンは、センサーがあっても出さない
@@ -19,9 +19,9 @@ export function holdKind({ ua, maxTouchPoints, coarse, hasEvent }) {
 export function holdBlocked(st) {
   return st.mode === 'scale' || !!st.hidden.human;
 }
-/** かざしている間にこうなったら、終わる（ほかの操作で、絵や見方が変えられた） */
+/** かざしている間にこうなったら、終わる（ほかの操作で、出す絵が変えられた） */
 export function holdEnds(st) {
-  return holdBlocked(st) || st.panes !== 'human' || st.humanView !== 'sky';
+  return holdBlocked(st) || st.panes !== 'human';
 }
 /** 終わるときにもどすもの。かざしている間に本人が選び直したものは、そのままにする */
 export function holdExitPatch(before, st) {
@@ -29,7 +29,6 @@ export function holdExitPatch(before, st) {
   if (st.panes === 'human') patch.panes = before.panes;
   // かざしている間に開いた問題は、やめたときに「かざす前の絵」へもどす
   else if (before.panesBack === null && st.panesBack === 'human') patch.panesBack = before.panes;
-  if (st.humanView === 'sky') patch.humanView = before.humanView;
   return patch;
 }
 
@@ -68,11 +67,11 @@ export function setupHold({ human }) {
     document.getElementById('btn-level').disabled = on;
   }
   function start() {
-    before = { panes: state.panes, humanView: state.humanView, panesBack: state.panesBack };
+    before = { panes: state.panes, panesBack: state.panesBack };
     human.setHold(true); // いまの向きを覚えてから、絵を切りかえる
     mark(true);
     window.addEventListener('deviceorientation', onOrient);
-    setState({ panes: 'human', humanView: 'sky' });
+    setState({ panes: 'human' });
     say(HOW_TO);
     waiting = setTimeout(() => {
       stop();

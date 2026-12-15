@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Universe｜神目線と人目線でみる天体の動き</title>
-<link rel="stylesheet" href="css/app.css?v=0.19.1">
+<link rel="stylesheet" href="css/app.css?v=0.20.0">
 </head>
 <body>
 <header id="header">
@@ -19,9 +19,9 @@
   </nav>
   <div id="panes" role="group" aria-label="どの絵を出すか">
     <span class="hint">出す絵</span>
-    <button class="seg on" data-panes="both" aria-pressed="true" title="神目線と人目線を、ならべて出す">両方</button>
-    <button class="seg god" data-panes="god" aria-pressed="false" title="神目線（宇宙から見た絵）だけを、大きく出す">神目線</button>
-    <button class="seg human" data-panes="human" aria-pressed="false" title="人目線（あなたの目で見た空）だけを、大きく出す">人目線</button>
+    <button class="seg god on" data-pane="god" aria-pressed="true" title="神目線（宇宙から見た絵）。押すたびに出す・消す（2つまでならべる）">神目線</button>
+    <button class="seg dome" data-pane="dome" aria-pressed="false" title="天球（あなたを中心にした天球を、外から見た絵）。押すたびに出す・消す（2つまでならべる）">天球</button>
+    <button class="seg human on" data-pane="human" aria-pressed="true" title="人目線（あなたの目で見た空）。押すたびに出す・消す（2つまでならべる）">人目線</button>
   </div>
   <div id="clock">
     <span id="clock-date"></span><span id="clock-time"></span>
@@ -47,6 +47,15 @@
     <div class="view-note">※ 大きさ・距離は実際と違います（星は、もっとずっと遠く）</div>
     <div id="god-legend" class="legend" hidden></div>
   </section>
+  <section id="dome" class="view" aria-label="天球を外から見る">
+    <div class="view-title dome"><b>天球</b><small>あなたを中心にした天球を、外から見る</small></div>
+    <div class="cover" id="cover-dome" hidden>
+      <div class="cover-mark">？</div>
+      <p><b>天球はかくれています</b></p>
+      <p>神目線を見て、プリントに予想を書こう</p>
+      <button class="chip play" id="btn-reveal-cover-dome">予想したら確かめる ▶</button>
+    </div>
+  </section>
   <section id="human" class="view" aria-label="人目線">
     <div class="view-title human"><b>人目線</b><small id="human-sub">あなたの目で見た空</small></div>
     <button class="chip" id="look-hint" hidden></button>
@@ -56,7 +65,7 @@
     <div id="facing-now" hidden></div>
     <div id="under-note" hidden>地平線より下は、地面にかくれて<b>本当は見えません</b></div>
     <div id="inset" hidden></div>
-    <div id="cover" hidden>
+    <div class="cover" id="cover" hidden>
       <div class="cover-mark">？</div>
       <p><b>人目線はかくれています</b></p>
       <p>神目線を見て、プリントに予想を書こう</p>
@@ -155,9 +164,7 @@
           <b class="pg-name look v"><i>◉</i>どこから<br>見る</b>
           <div class="rows">
             <div class="pr human-only" id="human-tools">
-              <span class="hint human">人目線</span>
-              <button class="chip on" data-hview="sky" title="あなたの目で見た空">空を見上げる</button>
-              <button class="chip" data-hview="dome" title="透明半球を外から見た図">透明半球</button>
+              <span class="hint human">人目線・天球</span>
               <button class="chip" id="btn-level" title="自分で回した向きを、はじめにもどす">向きをもどす</button>
             </div>
             <div class="pr" id="god-tools">
@@ -203,7 +210,7 @@
       </div>
       <div class="foot">
         <span>※ 授業用に、太陽は正午に南中するとしています　<span id="mode-note"></span></span>
-        <span id="version">v0.19.1</span>
+        <span id="version">v0.20.0</span>
       </div>
     </div>
   </div>
@@ -290,9 +297,9 @@
   <p id="fatal-detail"></p>
 </div>
 
-<script src="vendor/three.min.js?v=0.19.1"></script>
-<script src="vendor/OrbitControls.js?v=0.19.1"></script>
-<script src="vendor/CSS2DRenderer.js?v=0.19.1"></script>
-<script type="module" src="js/main.js?v=0.19.1"></script>
+<script src="vendor/three.min.js?v=0.20.0"></script>
+<script src="vendor/OrbitControls.js?v=0.20.0"></script>
+<script src="vendor/CSS2DRenderer.js?v=0.20.0"></script>
+<script type="module" src="js/main.js?v=0.20.0"></script>
 </body>
 </html>

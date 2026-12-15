@@ -1,19 +1,26 @@
 // 神目線（宇宙から見る）：太陽・公転軌道・自転する地球・「あなた」・時刻帯
-import { makeLabel, setText } from '../renderer.js?v=0.19.1';
-import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.19.1';
-import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.19.1';
-import { createSpaceStars } from '../objects/sky.js?v=0.19.1';
-import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.19.1';
-import * as A from '../astro.js?v=0.19.1';
-import { getPlace } from '../state.js?v=0.19.1';
-import { pickLabels, labelSize, labelPrio, pinOffset, spreadPoints } from '../objects/declutter.js?v=0.19.1';
+import { makeLabel, setText } from '../renderer.js?v=0.20.0';
+import { glowTexture, coronaTexture, sunTexture, simpleEarthTexture, starField } from '../objects/textures.js?v=0.20.0';
+import { simpleEarthMaterial, sunMaterial } from '../objects/materials.js?v=0.20.0';
+import { createSpaceStars } from '../objects/sky.js?v=0.20.0';
+import { YOU_COLOR, ORBIT_R, EARTH_R, SUN_R } from '../constants.js?v=0.20.0';
+import * as A from '../astro.js?v=0.20.0';
+import { getPlace } from '../state.js?v=0.20.0';
+import { pickLabels, labelSize, labelPrio, pinOffset, spreadPoints } from '../objects/declutter.js?v=0.20.0';
 
 const THREE = window.THREE;
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
-const DIR_REACH = 1.7; // 「あなた」から、東西南北の丸までの長さ
+const DIR_REACH = 1.95; // 「あなた」から、東西南北の丸までの長さ（v0.20.0 で、小さい天球の外になるよう 1.7 → 1.95）
 const DIR_MIN_PX = 26; // 東西南北の丸どうしのまん中が、これより近づいたら押し広げる（丸は約22px）
 const YOU_LABEL_PX = 30; // 丸の半分（約11px）＋札の高さの半分（約13px）＋すきま
-const VENUS_AIM = ORBIT_R * 0.2; // 金星のモードで、見るまん中を太陽から地球の側へずらす長さ
+const VENUS_AIM = ORBIT_R * 0.2;
+const MINI_R = 1.7; // 「あなた」の小さい天球の半径（東西南北の丸 DIR_REACH のすぐ内側。人形の頭より高い）
+const MINI_SUN = 0xffd54f;
+/** 方位・高度 → 小さい天球の上の位置（人目線の domePoint と同じ向き：北 = +z、東 = −x、上 = +y） */
+function miniPoint(az, alt, r = MINI_R) {
+  const a = (az * Math.PI) / 180, h = (alt * Math.PI) / 180;
+  return new THREE.Vector3(-Math.sin(a) * Math.cos(h) * r, Math.sin(h) * r, Math.cos(a) * Math.cos(h) * r);
+} // 金星のモードで、見るまん中を太陽から地球の側へずらす長さ
 
 export function createGodView(stage, el) {
   const view = stage.addView(el, { background: 0x060a1f });
@@ -90,6 +97,44 @@ export function createGodView(stage, el) {
   for (const d of ['北', '東', '南', '西']) {
     dirLabels[d] = makeLabel(d, 'dir4');
     earth.add(dirLabels[d]);
+  }
+
+  // --- あなたの小さい天球（v0.20.0）。あなたを中心にした透明半球。地球といっしょに回る ---
+  // 天球の上の太陽と通り道は、右の「天球」「人目線」と同じ計算（方位・高度）から置く
+  const mini = new THREE.Group();
+  const miniSoft = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
+  const miniDome = new THREE.Mesh(new THREE.SphereGeometry(MINI_R, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xa9d4ff, opacity: 0.2, ...miniSoft }));
+  miniDome.renderOrder = 2;
+  const miniFloor = new THREE.Mesh(new THREE.CircleGeometry(MINI_R, 48), new THREE.MeshBasicMaterial({ color: 0x9ad98a, opacity: 0.42, ...miniSoft }));
+  miniFloor.rotation.x = -Math.PI / 2;
+  miniFloor.position.y = 0.02;
+  const miniRim = new THREE.Mesh(new THREE.TorusGeometry(MINI_R, 0.035, 6, 72), new THREE.MeshBasicMaterial({ color: 0xe8f2ff }));
+  miniRim.rotation.x = Math.PI / 2;
+  const miniSun = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 8), new THREE.MeshBasicMaterial({ color: 0xffe07a }));
+  const miniGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 }));
+  miniGlow.scale.set(1.3, 1.3, 1);
+  miniSun.add(miniGlow);
+  const miniPathMat = new THREE.MeshBasicMaterial({ color: MINI_SUN });
+  let miniPath = null;
+  let miniPathKey = '';
+  mini.add(miniFloor, miniDome, miniRim, miniSun);
+  earth.add(mini);
+  function rebuildMiniPath(lat, dec) {
+    const key = lat.toFixed(2) + '|' + dec.toFixed(3);
+    if (key === miniPathKey) return;
+    miniPathKey = key;
+    if (miniPath) {
+      mini.remove(miniPath);
+      miniPath.geometry.dispose();
+      miniPath = null;
+    }
+    const pts = A.sunPath(lat, dec, 3).map((q) => miniPoint(q.az, q.alt, MINI_R * 0.995));
+    if (pts.length < 2) return;
+    const closed = A.sunriseSunset(lat, dec).state === 'midnightSun';
+    if (closed) pts.pop();
+    miniPath = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), Math.max(24, pts.length * 2), 0.045, 5, closed), miniPathMat);
+    mini.add(miniPath);
   }
 
   // --- 時刻帯（地球のまわり） ---
@@ -201,7 +246,7 @@ export function createGodView(stage, el) {
   // ---------- 状態 → 画面 ----------
   const basis = new THREE.Matrix4();
   const up = new THREE.Vector3(0, 1, 0);
-  const flags = { atPole: false, hideLabels: false, showBands: true, hideDirs: false, simple: false, farBands: false, show: {} };
+  const flags = { mini: true, atPole: false, hideLabels: false, showBands: true, hideDirs: false, simple: false, farBands: false, show: {} };
 
   function update(state, d) {
     const T = d.T;
@@ -253,6 +298,18 @@ export function createGodView(stage, el) {
     dirLabels['西'].position.copy(base).addScaledVector(east, -reach);
     for (const k in dirLabels) dirLabels[k].userData.base = dirLabels[k].position.clone(); // もとの場所（毎コマ、ここから広げ直す）
 
+    // 小さい天球：あなたの足もとを中心に、地平面（西・上・北）の向きに置く
+    mini.position.copy(n).multiplyScalar(EARTH_R);
+    mini.quaternion.setFromRotationMatrix(basis.makeBasis(east.clone().negate(), n, north));
+    flags.mini = state.show.miniSky;
+    // 太陽と通り道は、問題で人目線をかくしている間は出さない（答えになるので）
+    const skyOn = !state.hidden.human;
+    const sunMode = state.mode === 'diurnal' || state.mode === 'season';
+    rebuildMiniPath(place.lat, d.dec);
+    if (miniPath) miniPath.visible = skyOn && sunMode && state.show.sunPath;
+    miniSun.visible = skyOn && d.sun.alt > -0.3;
+    if (miniSun.visible) miniSun.position.copy(miniPoint(d.sun.az, Math.max(0, d.sun.alt)));
+
     // 時刻帯と太陽の光
     const s = v3(A.sunDirection(T));
     earthMat.uniforms.sunDir.value.copy(s);
@@ -292,6 +349,7 @@ export function createGodView(stage, el) {
     for (const k in dirLabels) dirLabels[k].visible = showDirs;
     axisLabel.visible = near && !flags.hideDirs && !flags.simple && flags.show.axis; // 方位を考える問題では、地軸の文字が手がかりになるので消す
     rays.visible = near && flags.show.rays;
+    mini.visible = near && flags.mini; // 全体を見るとき（年周・金星など）は、小さすぎるので出さない
     rayLabel.visible = near && !flags.simple && flags.show.rays;
     earthLabel.visible = !near;
     for (const k in bands) bands[k].visible = (near || flags.farBands) && flags.showBands;

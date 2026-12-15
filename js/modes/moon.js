@@ -1,10 +1,10 @@
 // 月のモード：月の位置と満ち欠け。日食・月食（月の通り道の傾き）
-import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.19.1';
-import { plainTexture } from '../objects/textures.js?v=0.19.1';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.19.1';
-import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.19.1';
-import { state, setState, getPlace } from '../state.js?v=0.19.1';
-import * as A from '../astro.js?v=0.19.1';
+import { labelKit, registry, drawPhase, setText } from './kit.js?v=0.20.0';
+import { plainTexture } from '../objects/textures.js?v=0.20.0';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.20.0';
+import { ORBIT_R, EARTH_R, DOME_R } from '../constants.js?v=0.20.0';
+import { state, setState, getPlace } from '../state.js?v=0.20.0';
+import * as A from '../astro.js?v=0.20.0';
 
 const THREE = window.THREE;
 const MOON_ORBIT = 13; // 神目線での月の通り道の半径（実際よりずっと近くにかいている）
@@ -19,7 +19,7 @@ const clockText = (h) => {
   return Math.floor(m / 60) + '時' + (m % 60 ? (m % 60) + '分' : '') + 'ごろ';
 };
 
-export function createMoonMode({ god, human }) {
+export function createMoonMode({ god, human, humans = [human] }) {
   const kit = labelKit();
 
   // ---------- 神目線：地球のまわりを回る月 ----------
@@ -64,11 +64,15 @@ export function createMoonMode({ god, human }) {
   const phaseCanvas = document.createElement('canvas');
   phaseCanvas.width = phaseCanvas.height = 128;
   const phaseTex = new THREE.CanvasTexture(phaseCanvas);
-  const hMoon = new THREE.Sprite(new THREE.SpriteMaterial({ map: phaseTex, transparent: true, depthWrite: false }));
-  hMoon.scale.set(7, 7, 1);
-  hMoon.renderOrder = 3;
-  human.scene.add(hMoon);
-  const hLabel = kit.make('月', 'tag mini', human.scene);
+  const hMoonMat = new THREE.SpriteMaterial({ map: phaseTex, transparent: true, depthWrite: false });
+  // 人目線と天球（外から）の両方にかく
+  const hParts = humans.map((h) => {
+    const hMoon = new THREE.Sprite(hMoonMat);
+    hMoon.scale.set(7, 7, 1);
+    hMoon.renderOrder = 3;
+    h.scene.add(hMoon);
+    return { h, hMoon, hLabel: kit.make('月', 'tag mini', h.scene) };
+  });
 
   // ---------- 説明の枠に出す絵（見える形） ----------
   const big = document.createElement('canvas');
@@ -87,7 +91,8 @@ export function createMoonMode({ god, human }) {
   }
 
   function update(st, d, active) {
-    gGroup.visible = moon.visible = hMoon.visible = active;
+    gGroup.visible = moon.visible = active;
+    for (const hp of hParts) hp.hMoon.visible = active;
     kit.setActive(active);
     if (!active) return;
     const labelsOn = !st.hidden.labels;
@@ -153,16 +158,18 @@ export function createMoonMode({ god, human }) {
     const below = p.alt <= 0 && !!st.under; // 地面を透かしているときは、地平線の下の月も、うすく出す
     const up = p.alt > 0 || below;
     // 日食のあいだ、空が暗くなる（月がかくれている問題の間は、ヒントになるので暗くしない）
-    human.setDim(kind === 'solar' && moonOn && d.sun.alt > 0 ? 0.85 : 0);
-    human.setTarget('月', p.az, p.alt); // 画面の外にあるとき「月は上 ↑」を出す
-    hMoon.visible = up;
-    hLabel.visible = up && labelsOn;
-    if (up) {
-      hMoon.position.copy(human.domePoint(p.az, p.alt, DOME_R * 0.99));
-      hMoon.scale.setScalar(human.isInside() ? 4.4 : 7); // 中から見るときは近いので、小さめに
-      hLabel.position.copy(human.labelPoint(p.az, p.alt, 6));
-      hMoon.material.opacity = below ? 0.5 : 1;
-      setText(hLabel, below ? '月（地面の下）' : kind === 'solar' ? '月（日食：太陽をかくす）' : kind === 'lunar' ? '月（月食：地球のかげで赤黒い）' : '月');
+    hMoonMat.opacity = below ? 0.5 : 1;
+    for (const { h: human, hMoon, hLabel } of hParts) {
+      human.setDim(kind === 'solar' && moonOn && d.sun.alt > 0 ? 0.85 : 0);
+      human.setTarget('月', p.az, p.alt); // 画面の外にあるとき「月は上 ↑」を出す
+      hMoon.visible = up;
+      hLabel.visible = up && labelsOn;
+      if (up) {
+        hMoon.position.copy(human.domePoint(p.az, p.alt, DOME_R * 0.99));
+        hMoon.scale.setScalar(human.isInside() ? 4.4 : 7); // 中から見るときは近いので、小さめに
+        hLabel.position.copy(human.labelPoint(p.az, p.alt, 6));
+        setText(hLabel, below ? '月（地面の下）' : kind === 'solar' ? '月（日食：太陽をかくす）' : kind === 'lunar' ? '月（月食：地球のかげで赤黒い）' : '月');
+      }
     }
   }
 

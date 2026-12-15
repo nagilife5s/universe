@@ -1,10 +1,10 @@
 // 季節の変化モード：地軸の傾きで、南中高度と昼の長さが変わる。光の当たり方、東京とヤクーツク
-import { labelKit, registry, setText } from './kit.js?v=0.19.1';
-import { plainTexture } from '../objects/textures.js?v=0.19.1';
-import { simpleEarthMaterial } from '../objects/materials.js?v=0.19.1';
-import { seasonInset } from './season-inset.js?v=0.19.1';
-import { ORBIT_R, DOME_R } from '../constants.js?v=0.19.1';
-import * as A from '../astro.js?v=0.19.1';
+import { labelKit, registry, setText } from './kit.js?v=0.20.0';
+import { plainTexture } from '../objects/textures.js?v=0.20.0';
+import { simpleEarthMaterial } from '../objects/materials.js?v=0.20.0';
+import { seasonInset } from './season-inset.js?v=0.20.0';
+import { ORBIT_R, DOME_R } from '../constants.js?v=0.20.0';
+import * as A from '../astro.js?v=0.20.0';
 
 const THREE = window.THREE;
 const E = A.OBLIQUITY;
@@ -21,7 +21,7 @@ const PATHS = [
 ];
 const GHOST_R = 5; // 神目線の4つの地球の大きさ（地軸の傾きが見えるよう、大きめにかく）
 
-export function createSeasonMode({ god, human }) {
+export function createSeasonMode({ god, human, humans = [human] }) {
   const kit = labelKit();
 
   // ---------- 神目線：春分・夏至・秋分・冬至の地球。地軸の向きはどこでも同じ ----------
@@ -55,16 +55,17 @@ export function createSeasonMode({ god, human }) {
   const axisNote = kit.make('地軸の向きは、いつも同じ（赤い線は赤道）', 'tag mini sun', god.scene);
   axisNote.position.set(0, 26, 0);
 
-  // ---------- 人目線：夏至・春分秋分・冬至の太陽の通り道を重ねる ----------
-  const hGroup = new THREE.Group();
-  human.scene.add(hGroup);
-  const hLabels = PATHS.map((p) => kit.make(p.name, 'tag mini', human.scene));
-  let pathKey = '';
-  function rebuildPaths(lat) {
+  // ---------- 人目線・天球（外から）：夏至・春分秋分・冬至の太陽の通り道を重ねる ----------
+  const hParts = humans.map((h) => ({
+    h, hGroup: new THREE.Group(), hLabels: PATHS.map((p) => kit.make(p.name, 'tag mini', h.scene)), pathKey: '',
+  }));
+  for (const hp of hParts) hp.h.scene.add(hp.hGroup);
+  function rebuildPaths(hp, lat) {
+    const { h: human, hGroup, hLabels } = hp;
     const thin = human.isInside(); // 中から見るときは線が近いので、細くする
     const key = lat.toFixed(2) + '|' + thin;
-    if (key === pathKey) return;
-    pathKey = key;
+    if (key === hp.pathKey) return;
+    hp.pathKey = key;
     while (hGroup.children.length) {
       const c = hGroup.children.pop();
       c.geometry.dispose();
@@ -92,7 +93,8 @@ export function createSeasonMode({ god, human }) {
   }
 
   function update(st, d, active) {
-    gGroup.visible = hGroup.visible = active;
+    gGroup.visible = active;
+    for (const hp of hParts) hp.hGroup.visible = active;
     kit.setActive(active);
     if (!active) return;
     const labelsOn = !st.hidden.labels;
@@ -101,8 +103,10 @@ export function createSeasonMode({ god, human }) {
     // いまの地球と重なる日（夏至の日の「夏至の地球」など）は、本物の地球を見せる
     const E = v3(A.earthPosition(d.T, ORBIT_R));
     for (const b of balls) b.visible = b.position.distanceTo(E) > GHOST_R + 6;
-    rebuildPaths(d.lat);
-    hLabels.forEach((l) => { l.visible = labelsOn && !!l.userData.on; });
+    for (const hp of hParts) {
+      rebuildPaths(hp, d.lat);
+      hp.hLabels.forEach((l) => { l.visible = labelsOn && !!l.userData.on; });
+    }
   }
   // 説明の枠（南中高度の式・光の当たり方・2地点の比べ）。書きこむのは ui/inset.js
   registry.season = { inset: seasonInset, insetQuestion: '南中高度と昼の長さは？' };

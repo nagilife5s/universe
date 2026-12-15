@@ -1,13 +1,13 @@
 // ヘッダー・操作バー・数値パネル。状態を変えるときは必ず setState を通す
-import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen, SPEEDS, PLAY_WHAT, speedInfo, speedLevel } from '../state.js?v=0.19.1';
-import { derive } from '../derive.js?v=0.19.1';
-import { TRACKS } from '../data/stars.js?v=0.19.1';
-import * as A from '../astro.js?v=0.19.1';
-import { registry } from '../modes/kit.js?v=0.19.1';
-import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.19.1';
-import { keyAction, sticksClash } from './keys.js?v=0.19.1';
-import { venusAdvance } from '../modes/venus-orbit.js?v=0.19.1';
-import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.19.1';
+import { state, setState, subscribe, PLACES, SHOW_ITEMS, SHOW_KEYS, SHOW_ALL, SHOW_NO_TEXT, MAIN_SLIDER, numbersOpen, SPEEDS, PLAY_WHAT, speedInfo, speedLevel, PANES, PANE_KINDS, paneList, togglePane, showsSky } from '../state.js?v=0.20.0';
+import { derive } from '../derive.js?v=0.20.0';
+import { TRACKS } from '../data/stars.js?v=0.20.0';
+import * as A from '../astro.js?v=0.20.0';
+import { registry } from '../modes/kit.js?v=0.20.0';
+import { takeSnapshot, canRestore, restorePatch } from './replay.js?v=0.20.0';
+import { keyAction, sticksClash } from './keys.js?v=0.20.0';
+import { venusAdvance } from '../modes/venus-orbit.js?v=0.20.0';
+import { setupDateMove, moveDateTo, dateGoal, cancelDateMove, holdWide, releaseWide } from './datemove.js?v=0.20.0';
 
 const $ = (id) => document.getElementById(id);
 const all = (sel) => [...document.querySelectorAll(sel)];
@@ -20,7 +20,7 @@ const deg = (v) => v.toFixed(1) + '°';
 // 再生で1日ぶんに動く角度：月は太陽に対して約12.2°
 const MOON_DEG_PER_DAY = 360 / 29.53;
 
-export function setupControls({ stage, god, human }) {
+export function setupControls({ stage, god, human, humans = [human] }) {
   const time = $('time');
   const faceButtons = all('[data-face]');
   const dateButtons = all('[data-date]');
@@ -82,17 +82,30 @@ export function setupControls({ stage, god, human }) {
     else stepHour(dir);
   });
   $('btn-numbers').addEventListener('click', () => setShow({ numbers: !numbersOpen(state) }));
-  const paneButtons = all('[data-panes]');
-  for (const b of paneButtons) b.addEventListener('click', () => setState({ panes: b.dataset.panes }));
+  // 出す絵：神目線・天球・人目線のボタンで、1つか2つを光らせる（state.js の togglePane）
+  const paneButtons = all('[data-pane]');
+  let lastPick = 'human'; // いちばん最近に足した絵。2つ出しているときに3つ目を押すと、これを残して入れかえる
+  for (const b of paneButtons) {
+    b.addEventListener('click', () => {
+      const kind = b.dataset.pane;
+      const next = togglePane(state.panes, kind, lastPick);
+      if (paneList(next).includes(kind)) lastPick = kind;
+      if (next !== state.panes) setState({ panes: next });
+    });
+  }
   let lastPanes = null;
   let lastNumbers = null;
   function syncLayout() {
     if (state.panes !== lastPanes) {
       lastPanes = state.panes;
-      for (const k of ['both', 'god', 'human']) document.body.classList.toggle('panes-' + k, state.panes === k);
+      const list = paneList(state.panes);
+      for (const k of PANES) document.body.classList.toggle('panes-' + k, state.panes === k);
+      // 絵ごとに、出しているか（show-god など）・1つだけか（one-pane）
+      for (const k of PANE_KINDS) document.body.classList.toggle('show-' + k, list.includes(k));
+      document.body.classList.toggle('one-pane', list.length === 1);
       for (const b of paneButtons) {
-        b.classList.toggle('on', b.dataset.panes === state.panes);
-        b.setAttribute('aria-pressed', String(b.dataset.panes === state.panes));
+        b.classList.toggle('on', list.includes(b.dataset.pane));
+        b.setAttribute('aria-pressed', String(list.includes(b.dataset.pane)));
       }
       stage.relayout();
     }
@@ -235,7 +248,7 @@ export function setupControls({ stage, god, human }) {
   for (const b of faceButtons) {
     b.addEventListener('click', () => {
       setState({ facing: b.dataset.face });
-      human.face(b.dataset.face); // 自分で回したあとでも、その方角の標準の見方へもどる
+      for (const h of humans) h.face(b.dataset.face); // 自分で回したあとでも、その方角の標準の見方へもどる
     });
   }
   const markCam = () => {
@@ -258,11 +271,9 @@ export function setupControls({ stage, god, human }) {
   }
   god.onCameraChange(markCam);
   $('btn-big').addEventListener('click', () => setState({ big: !state.big }));
-  // 人目線の見方：空を見上げる（あなたの目で見た空）／透明半球で見る（外から見た図）
-  const viewButtons = all('[data-hview]');
-  for (const b of viewButtons) b.addEventListener('click', () => setState({ humanView: b.dataset.hview }));
+  // 人目線の見方（空を見上げる・透明半球）のボタンは v0.20.0 でなくした。透明半球は「天球」の絵として、上の「出す絵」でえらぶ
   $('btn-under').addEventListener('click', () => setState({ under: !state.under }));
-  $('btn-level').addEventListener('click', () => human.level());
+  $('btn-level').addEventListener('click', () => { for (const h of humans) h.level(); });
 
   // ---- 星 ----
   $('btn-stars').addEventListener('click', () => setState({ showStars: !state.showStars }));
@@ -505,7 +516,7 @@ export function setupControls({ stage, god, human }) {
     // 地面を透かしているときの一言（人目線がかくれている間は出さない）
     $('under-note').hidden = !(state.under && !state.hidden.human);
     // 人目線を出していない間は、人目線の操作を休ませる（問題でかくれている間は problem.js が休ませる）
-    const noHuman = state.panes === 'god';
+    const noHuman = !showsSky(state.panes);
     if (lastNoHuman !== noHuman) {
       lastNoHuman = noHuman;
       document.body.classList.toggle('no-human', noHuman);
@@ -526,9 +537,6 @@ export function setupControls({ stage, god, human }) {
       $('btn-big').classList.toggle('on', state.big);
       stage.requestRender();
     }
-    const dome = state.humanView === 'dome';
-    for (const b of viewButtons) b.classList.toggle('on', (b.dataset.hview === 'dome') === dome);
-    set('human-sub', dome ? '透明半球を外から見た図' : 'あなたの目で見た空');
     syncUndo();
     syncPlay();
   }

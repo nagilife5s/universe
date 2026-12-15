@@ -1,10 +1,10 @@
 // 問題モード：問題を選ぶ → 状況をセット → 予想 → 「予想したら確かめる」で表示
-import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES } from '../state.js?v=0.19.1';
-import { PROBLEMS, findProblem } from '../data/problems.js?v=0.19.1';
-import { getTracked } from '../derive.js?v=0.19.1';
-import * as A from '../astro.js?v=0.19.1';
+import { state, setState, subscribe, NOTHING_HIDDEN, HIDE_KEYS, PLACES, showsSky } from '../state.js?v=0.20.0';
+import { PROBLEMS, findProblem } from '../data/problems.js?v=0.20.0';
+import { getTracked } from '../derive.js?v=0.20.0';
+import * as A from '../astro.js?v=0.20.0';
 
-import { setText } from '../renderer-text.js?v=0.19.1';
+import { setText } from '../renderer-text.js?v=0.20.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -28,7 +28,7 @@ export function stepTarget(T, step) {
 /** 「予想したら確かめる」を押したときに変えるもの */
 export function revealPatch(panes) {
   const patch = { revealed: true, timeLocked: false, hidden: { ...NOTHING_HIDDEN } };
-  if (panes === 'god') patch.panes = 'both';
+  if (!showsSky(panes)) patch.panes = 'both'; // 神目線だけなら（答えは人目線・天球に出る）
   return patch;
 }
 
@@ -92,6 +92,7 @@ export function setupProblems({ god, stage }) {
   const reveal = () => setState(revealPatch(state.panes));
   $('btn-reveal').addEventListener('click', reveal);
   $('btn-reveal-cover').addEventListener('click', reveal);
+  $('btn-reveal-cover-dome').addEventListener('click', reveal);
   $('btn-quit').addEventListener('click', () => {
     if (window.confirm('この問題をやめて、自由に動かせる画面にもどりますか？')) closeProblem();
   });
@@ -142,6 +143,7 @@ export function setupProblems({ god, stage }) {
     document.body.classList.toggle('hide-dayinfo', state.hidden.dayInfo);
     document.body.classList.toggle('time-locked', state.timeLocked);
     cover.hidden = !covered;
+    $('cover-dome').hidden = !covered; // 天球（外から）も、人目線と同じくかくす
     for (const el of humanTools) el.inert = covered; // かくれている間は、裏のボタンに Tab で入れない
     for (const el of modeRows) el.inert = state.timeLocked; // 固定中は、月・金星のスライダーをキーボードでも動かせない
     if (select.value !== (p ? p.id : '')) select.value = p ? p.id : '';
@@ -153,7 +155,7 @@ export function setupProblems({ god, stage }) {
     setText($('problem-text'), state.revealed ? p.answer : p.text);
     $('problem-text').classList.toggle('answer', state.revealed);
     // かくれている間は、覆いの上のボタンを使う（神目線だけを出していて覆いが見えないときは、こちらを出す）
-    $('btn-reveal').hidden = state.revealed || (covered && state.panes !== 'god');
+    $('btn-reveal').hidden = state.revealed || (covered && showsSky(state.panes));
     const step = $('btn-step');
     step.hidden = !(state.revealed && p.step);
     if (p.step) setText(step, stepLabel(p.step));
